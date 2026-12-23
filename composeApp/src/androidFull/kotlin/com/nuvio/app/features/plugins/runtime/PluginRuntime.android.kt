@@ -17,5 +17,5 @@ internal val pluginDispatcher: CoroutineDispatcher =
     }.asCoroutineDispatcher()
 
 internal fun QuickJs.configurePluginRuntime() {
-    evaluationTimeoutMillis = PLUGIN_TIMEOUT_MS
+    evaluationTimeoutMillis = pluginTimeoutMs()
 }
