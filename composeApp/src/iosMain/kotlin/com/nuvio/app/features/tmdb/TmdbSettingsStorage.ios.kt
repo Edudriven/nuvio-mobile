@@ -13,6 +13,7 @@ import platform.Foundation.NSUserDefaults
 actual object TmdbSettingsStorage {
     private const val enabledKey = "tmdb_enabled"
     private const val apiKeyKey = "tmdb_api_key"
+    private const val apiBaseUrlKey = "tmdb_api_base_url"
     private const val languageKey = "tmdb_language"
     private const val useTrailersKey = "tmdb_use_trailers"
     private const val useArtworkKey = "tmdb_use_artwork"
@@ -52,6 +53,13 @@ actual object TmdbSettingsStorage {
 
     actual fun saveApiKey(apiKey: String) {
         NSUserDefaults.standardUserDefaults.setObject(apiKey, forKey = ProfileScopedKey.of(apiKeyKey))
+    }
+
+    actual fun loadApiBaseUrl(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(apiBaseUrlKey))
+
+    actual fun saveApiBaseUrl(url: String) {
+        NSUserDefaults.standardUserDefaults.setObject(url, forKey = ProfileScopedKey.of(apiBaseUrlKey))
     }
 
     actual fun loadLanguage(): String? =

@@ -160,6 +160,19 @@ internal fun PlaybackStreamSettings(
                     }
                 }
                 SettingsGroupDivider(isTablet = isTablet)
+                val dohProvider by com.nuvio.app.core.network.DohSettingsRepository.provider.collectAsState()
+                SettingsNavigationRow(
+                    title = "Proxy DNS (DoH)",
+                    value = dohProvider.label,
+                    description = "Encrypted DNS (Google, Cloudflare, AdGuard) applied immediately",
+                    isTablet = isTablet,
+                    onClick = {
+                        val all = com.nuvio.app.core.network.DohProvider.entries
+                        val next = all[(dohProvider.ordinal + 1) % all.size]
+                        com.nuvio.app.core.network.DohSettingsRepository.setProvider(next)
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 val timeoutSec = settings.streamAutoPlayTimeoutSeconds
                 val timeoutLabel = when (timeoutSec) {
                     0 -> stringResource(Res.string.settings_playback_timeout_instant)

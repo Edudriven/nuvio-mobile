@@ -130,7 +130,7 @@ internal fun buildTmdbUrl(
         }
     }
     return buildString {
-        append("https://api.themoviedb.org/3/")
+        append(TmdbSettingsRepository.effectiveApiBaseUrl())
         append(endpoint.removePrefix("/"))
         if (params.isNotEmpty()) {
             append("?")

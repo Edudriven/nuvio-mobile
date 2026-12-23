@@ -15,6 +15,7 @@ actual object TmdbSettingsStorage {
     private const val preferencesName = "nuvio_tmdb_settings"
     private const val enabledKey = "tmdb_enabled"
     private const val apiKeyKey = "tmdb_api_key"
+    private const val apiBaseUrlKey = "tmdb_api_base_url"
     private const val languageKey = "tmdb_language"
     private const val useTrailersKey = "tmdb_use_trailers"
     private const val useArtworkKey = "tmdb_use_artwork"
@@ -62,6 +63,16 @@ actual object TmdbSettingsStorage {
         preferences
             ?.edit()
             ?.putString(ProfileScopedKey.of(apiKeyKey), apiKey)
+            ?.apply()
+    }
+
+    actual fun loadApiBaseUrl(): String? =
+        preferences?.getString(ProfileScopedKey.of(apiBaseUrlKey), null)
+
+    actual fun saveApiBaseUrl(url: String) {
+        preferences
+            ?.edit()
+            ?.putString(ProfileScopedKey.of(apiBaseUrlKey), url)
             ?.apply()
     }
 

@@ -7,6 +7,8 @@ internal expect object TmdbSettingsStorage {
     fun saveEnabled(enabled: Boolean)
     fun loadApiKey(): String?
     fun saveApiKey(apiKey: String)
+    fun loadApiBaseUrl(): String?
+    fun saveApiBaseUrl(url: String)
     fun loadLanguage(): String?
     fun saveLanguage(language: String)
     fun loadUseTrailers(): Boolean?

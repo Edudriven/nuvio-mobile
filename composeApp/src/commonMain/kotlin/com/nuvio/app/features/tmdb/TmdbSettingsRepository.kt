@@ -15,6 +15,7 @@ object TmdbSettingsRepository {
 
     private var enabled = false
     private var apiKey = ""
+    private var apiBaseUrl = TmdbSettings.DEFAULT_TMDB_API_BASE_URL
     private var language = "en"
     private var useTrailers = true
     private var useArtwork = true
@@ -44,6 +45,8 @@ object TmdbSettingsRepository {
 
     fun effectiveApiKey(): String = snapshot().apiKey.ifBlank { TmdbConfig.API_KEY }
 
+    fun effectiveApiBaseUrl(): String = snapshot().apiBaseUrl
+
     fun setEnabled(value: Boolean) {
         ensureLoaded()
         if (enabled == value) return
@@ -59,6 +62,16 @@ object TmdbSettingsRepository {
         apiKey = normalized
         publish()
         TmdbSettingsStorage.saveApiKey(normalized)
+        invalidateMetadata()
+    }
+
+    fun setApiBaseUrl(value: String) {
+        ensureLoaded()
+        val normalized = TmdbSettings.normalizeApiBaseUrl(value)
+        if (apiBaseUrl == normalized) return
+        apiBaseUrl = normalized
+        publish()
+        TmdbSettingsStorage.saveApiBaseUrl(normalized)
         invalidateMetadata()
     }
 
@@ -167,6 +180,7 @@ object TmdbSettingsRepository {
         hasLoaded = true
         enabled = TmdbSettingsStorage.loadEnabled() ?: false
         apiKey = TmdbSettingsStorage.loadApiKey()?.trim().orEmpty()
+        apiBaseUrl = TmdbSettings.normalizeApiBaseUrl(TmdbSettingsStorage.loadApiBaseUrl())
         val storedLanguage = TmdbSettingsStorage.loadLanguage()
         language = if (storedLanguage == null) "en" else normalizeLanguage(storedLanguage)
         useTrailers = TmdbSettingsStorage.loadUseTrailers() ?: true
@@ -190,6 +204,7 @@ object TmdbSettingsRepository {
         _uiState.value = TmdbSettings(
             enabled = enabled,
             apiKey = apiKey,
+            apiBaseUrl = apiBaseUrl,
             language = language,
             useTrailers = useTrailers,
             useArtwork = useArtwork,

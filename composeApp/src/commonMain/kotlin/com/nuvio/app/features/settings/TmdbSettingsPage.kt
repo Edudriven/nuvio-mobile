@@ -84,6 +84,12 @@ internal fun LazyListScope.tmdbSettingsContent(
                     value = settings.apiKey,
                     onApiKeyCommitted = TmdbSettingsRepository::setApiKey,
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                TmdbApiBaseUrlRow(
+                    isTablet = isTablet,
+                    value = settings.apiBaseUrl,
+                    onApiBaseUrlCommitted = TmdbSettingsRepository::setApiBaseUrl,
+                )
             }
         }
     }
@@ -251,6 +257,68 @@ private fun TmdbApiKeyRow(
             onClick = {
                 draft = normalizedDraft
                 onApiKeyCommitted(normalizedDraft)
+            },
+            enabled = normalizedDraft != value,
+        ) {
+            Text(stringResource(Res.string.action_save))
+        }
+    }
+}
+
+@Composable
+private fun TmdbApiBaseUrlRow(
+    isTablet: Boolean,
+    value: String,
+    onApiBaseUrlCommitted: (String) -> Unit,
+) {
+    var draft by rememberSaveable(value) { mutableStateOf(value) }
+    val normalizedDraft = TmdbSettings.normalizeApiBaseUrl(draft)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = if (isTablet) 16.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "TMDB API URL",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = "Use api.tmdb.org, api.themoviedb.org, or enter a custom TMDB mirror URL",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(onClick = {
+                draft = TmdbSettings.DEFAULT_TMDB_API_BASE_URL
+                onApiBaseUrlCommitted(TmdbSettings.DEFAULT_TMDB_API_BASE_URL)
+            }) {
+                Text("api.tmdb.org")
+            }
+            Button(onClick = {
+                draft = TmdbSettings.OFFICIAL_TMDB_API_BASE_URL
+                onApiBaseUrlCommitted(TmdbSettings.OFFICIAL_TMDB_API_BASE_URL)
+            }) {
+                Text("api.themoviedb.org")
+            }
+        }
+        SettingsTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = "TMDB Base URL",
+        )
+        Button(
+            onClick = {
+                draft = normalizedDraft
+                onApiBaseUrlCommitted(normalizedDraft)
             },
             enabled = normalizedDraft != value,
         ) {
