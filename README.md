@@ -1,0 +1,53 @@
+<div align="center">
+
+  <img src="https://raw.githubusercontent.com/Edudriven/nuvio-mobile/main/assets/brand/app_logo_wordmark.png" alt="Nuvio" width="320" />
+
+  <p>
+    A free, open-source media app for your phone, your desktop, and the TV you already own.
+    <br />
+    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
+  </p>
+
+  Forked from [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile)
+
+  <br /><br />
+
+  [![Download](https://img.shields.io/badge/Download-Latest%20Release-blue?style=for-the-badge&logo=github)](https://github.com/Edudriven/nuvio-mobile/releases/latest)
+
+</div>
+
+## Build from source
+
+```bash
+git clone https://github.com/Edudriven/nuvio-mobile.git
+cd nuvio-mobile
+```
+
+### Android
+
+Android development requires Android Studio and the Android SDK.
+
+```bash
+./gradlew :androidApp:assembleFullDebug
+```
+
+### iOS
+
+iOS development requires macOS and Xcode.
+
+```bash
+env NUVIO_IOS_DISTRIBUTION=full xcodebuild \
+  -project iosApp/iosApp.xcodeproj \
+  -scheme iosApp \
+  -configuration Debug \
+  -sdk iphonesimulator \
+  -derivedDataPath build/ios-derived-full-simulator \
+  CODE_SIGNING_ALLOWED=NO \
+  build
+```
+
+The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
+
+## License
+
+[GNU General Public License v3.0](./LICENSE)
