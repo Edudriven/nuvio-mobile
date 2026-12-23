@@ -755,10 +755,13 @@ internal fun StreamList(
                 }
             }
         }
+        val totalProviders = uiState.groups.size
+        val completedProviders = uiState.groups.count { !it.isLoading }
+        val progressSuffix = if (totalProviders > 0) " ($completedProviders/$totalProviders)" else ""
         when {
             hasGroups && anyLoading && !hasAnyStreams -> {
                 item {
-                    LoadingStateBlock(findingStreamsText = findingStreamsText)
+                    LoadingStateBlock(findingStreamsText = "$findingStreamsText$progressSuffix")
                 }
             }
 
@@ -789,7 +792,7 @@ internal fun StreamList(
                 }
                 if (anyLoading) {
                     item {
-                        FooterLoadingBlock(checkingMoreAddonsText = checkingMoreAddonsText)
+                        FooterLoadingBlock(checkingMoreAddonsText = "$checkingMoreAddonsText$progressSuffix")
                     }
                 }
                 item {
