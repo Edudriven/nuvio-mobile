@@ -1,0 +1,46 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Run every 3 days to prevent the Supabase Free plan 7-day inactivity pause
+    - cron: '17 4 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Supabase Postgres RPC
+        env:
+          LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+        run: |
+          if [ -z "$LOCAL_PROPERTIES_BASE64" ]; then
+            echo "::error::NUVIO_LOCAL_PROPERTIES_BASE64 secret is not configured."
+            exit 1
+          fi
+
+          props="$(printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode)"
+          supabase_url="$(printf '%s\n' "$props" | awk -F= '/^NUVIO_SUPABASE_URL=/{sub(/^[^=]*=/,""); gsub(/[[:space:]]+$/,""); print; exit}')"
+          supabase_key="$(printf '%s\n' "$props" | awk -F= '/^NUVIO_SUPABASE_ANON_KEY=/{sub(/^[^=]*=/,""); gsub(/[[:space:]]+$/,""); print; exit}')"
+
+          if [ -z "$supabase_url" ] || [ -z "$supabase_key" ]; then
+            echo "::error::Missing NUVIO_SUPABASE_URL or NUVIO_SUPABASE_ANON_KEY in NUVIO_LOCAL_PROPERTIES_BASE64."
+            exit 1
+          fi
+
+          http_code="$(curl -sS -o /tmp/ping_body.txt -w '%{http_code}' \
+            -X POST "${supabase_url%/}/rest/v1/rpc/watch_party_clock" \
+            -H "apikey: ${supabase_key}" \
+            -H "Authorization: Bearer ${supabase_key}" \
+            -H "Content-Type: application/json" \
+            -d '{}')"
+
+          echo "Supabase keep-alive HTTP status: ${http_code}"
+          if [ "$http_code" -ne 200 ]; then
+            cat /tmp/ping_body.txt
+            exit 1
+          fi

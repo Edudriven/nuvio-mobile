@@ -130,6 +130,7 @@ internal fun AppGate(
 
     LaunchedEffect(authState) {
         if (!ownsAppRuntime) return@LaunchedEffect
+        com.nuvio.app.core.auth.TvLoginApprovalRepository.onAuthStateChanged(authState)
         DeviceSessionRegistration.registerIfAuthenticated(force = true)
     }
 
@@ -600,5 +601,11 @@ internal fun AppGate(
                 )
             }
         }
+        val tvApprovalState by com.nuvio.app.core.auth.TvLoginApprovalRepository.state.collectAsStateWithLifecycle()
+        com.nuvio.app.features.auth.TvLoginApprovalDialog(
+            state = tvApprovalState,
+            onApprove = com.nuvio.app.core.auth.TvLoginApprovalRepository::approve,
+            onDismiss = com.nuvio.app.core.auth.TvLoginApprovalRepository::dismiss,
+        )
     }
 }
