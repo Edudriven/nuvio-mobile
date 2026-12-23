@@ -39,7 +39,10 @@ import nuvio.composeapp.generated.resources.generic_unknown
 import org.jetbrains.compose.resources.getString
 
 internal const val MAX_CONCURRENT_PLUGINS = 10
-internal const val PLUGIN_TIMEOUT_MS = 20_000L
+
+private fun pluginTimeoutMs(): Long =
+    (com.nuvio.app.features.player.PlayerSettingsRepository.snapshot().pluginTimeoutSeconds
+        .coerceIn(com.nuvio.app.features.player.PLUGIN_TIMEOUT_SECONDS_RANGE)) * 1_000L
 
 internal object PluginRuntime {
     private val json = Json { ignoreUnknownKeys = true }
@@ -67,7 +70,7 @@ internal object PluginRuntime {
 
             return scraperSemaphore.withPermit {
                 withContext(pluginDispatcher) {
-                    withTimeout(PLUGIN_TIMEOUT_MS) {
+                    withTimeout(pluginTimeoutMs()) {
                         executePluginInternal(
                             code = code,
                             tmdbId = tmdbId,
@@ -94,7 +97,7 @@ internal object PluginRuntime {
         scraperId: String,
     ): String? = scraperSemaphore.withPermit {
         withContext(pluginDispatcher) {
-            withTimeout(PLUGIN_TIMEOUT_MS) {
+            withTimeout(pluginTimeoutMs()) {
                 val jsRuntime = JsRuntime()
                 val deferred = CompletableDeferred<String?>()
                 try {

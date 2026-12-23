@@ -172,6 +172,16 @@ internal fun PlaybackStreamSettings(
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                SettingsSliderRow(
+                    title = "Plugin Search Timeout",
+                    value = settings.pluginTimeoutSeconds,
+                    valueText = { seconds -> "${seconds}s" },
+                    valueRange = com.nuvio.app.features.player.PLUGIN_TIMEOUT_SECONDS_RANGE,
+                    step = 5,
+                    isTablet = isTablet,
+                    onValueChange = PlayerSettingsRepository::setPluginTimeoutSeconds,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 val timeoutSec = settings.streamAutoPlayTimeoutSeconds
                 val timeoutLabel = when (timeoutSec) {
                     0 -> stringResource(Res.string.settings_playback_timeout_instant)

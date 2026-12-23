@@ -1002,6 +1002,20 @@ actual object PlayerSettingsStorage {
         NSUserDefaults.standardUserDefaults.setInteger(seconds.toLong(), forKey = ProfileScopedKey.of(streamAutoPlayTimeoutSecondsKey))
     }
 
+    actual fun loadPluginTimeoutSeconds(): Int? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of("plugin_timeout_seconds")
+        return if (defaults.objectForKey(key) != null) {
+            defaults.integerForKey(key).toInt()
+        } else {
+            null
+        }
+    }
+
+    actual fun savePluginTimeoutSeconds(seconds: Int) {
+        NSUserDefaults.standardUserDefaults.setInteger(seconds.toLong(), forKey = ProfileScopedKey.of("plugin_timeout_seconds"))
+    }
+
     actual fun loadSkipIntroEnabled(): Boolean? {
         val defaults = NSUserDefaults.standardUserDefaults
         val key = ProfileScopedKey.of(skipIntroEnabledKey)

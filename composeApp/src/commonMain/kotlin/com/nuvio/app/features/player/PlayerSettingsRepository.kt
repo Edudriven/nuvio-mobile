@@ -93,6 +93,7 @@ data class PlayerSettingsUiState(
     val streamAutoPlaySelectedPlugins: Set<String> = emptySet(),
     val streamAutoPlayRegex: String = "",
     val streamAutoPlayTimeoutSeconds: Int = 3,
+    val pluginTimeoutSeconds: Int = DEFAULT_PLUGIN_TIMEOUT_SECONDS,
     val skipIntroEnabled: Boolean = true,
     val autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet(),
     val animeSkipEnabled: Boolean = false,
@@ -133,6 +134,8 @@ data class PlayerSettingsUiState(
 /** How many further sources falling back may try after the auto-selected one fails, by default and at most. */
 const val DEFAULT_SOURCE_FALLBACK_MAX_SOURCES = 30
 val SOURCE_FALLBACK_MAX_SOURCES_RANGE = 1..50
+const val DEFAULT_PLUGIN_TIMEOUT_SECONDS = 35
+val PLUGIN_TIMEOUT_SECONDS_RANGE = 15..90
 
 /** How long a source may take to start before falling back treats it as failed, by default and the allowed range, in seconds. */
 const val DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS = 15
@@ -213,6 +216,7 @@ object PlayerSettingsRepository {
     private var streamAutoPlaySelectedPlugins: Set<String> = emptySet()
     private var streamAutoPlayRegex = ""
     private var streamAutoPlayTimeoutSeconds = 3
+    private var pluginTimeoutSeconds = DEFAULT_PLUGIN_TIMEOUT_SECONDS
     private var skipIntroEnabled = true
     private var autoSkipSegmentTypes: Set<AutoSkipSegmentType> = emptySet()
     private var animeSkipEnabled = false
@@ -321,6 +325,7 @@ object PlayerSettingsRepository {
         streamAutoPlaySelectedPlugins = emptySet()
         streamAutoPlayRegex = ""
         streamAutoPlayTimeoutSeconds = 3
+        pluginTimeoutSeconds = DEFAULT_PLUGIN_TIMEOUT_SECONDS
         skipIntroEnabled = true
         autoSkipSegmentTypes = emptySet()
         animeSkipEnabled = false
@@ -493,6 +498,8 @@ object PlayerSettingsRepository {
         }
         streamAutoPlayRegex = PlayerSettingsStorage.loadStreamAutoPlayRegex() ?: ""
         streamAutoPlayTimeoutSeconds = PlayerSettingsStorage.loadStreamAutoPlayTimeoutSeconds() ?: 3
+        pluginTimeoutSeconds = (PlayerSettingsStorage.loadPluginTimeoutSeconds() ?: DEFAULT_PLUGIN_TIMEOUT_SECONDS)
+            .coerceIn(PLUGIN_TIMEOUT_SECONDS_RANGE)
         // Legacy migration: 11 was the old sentinel for "unlimited"
         if (streamAutoPlayTimeoutSeconds == 11) {
             streamAutoPlayTimeoutSeconds = Int.MAX_VALUE
@@ -1130,6 +1137,15 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveStreamAutoPlayTimeoutSeconds(seconds)
     }
 
+    fun setPluginTimeoutSeconds(seconds: Int) {
+        ensureLoaded()
+        val normalized = seconds.coerceIn(PLUGIN_TIMEOUT_SECONDS_RANGE)
+        if (pluginTimeoutSeconds == normalized) return
+        pluginTimeoutSeconds = normalized
+        publish()
+        PlayerSettingsStorage.savePluginTimeoutSeconds(normalized)
+    }
+
     fun setSkipIntroEnabled(enabled: Boolean) {
         ensureLoaded()
         if (skipIntroEnabled == enabled) return
@@ -1523,6 +1539,7 @@ object PlayerSettingsRepository {
             streamAutoPlaySelectedPlugins = streamAutoPlaySelectedPlugins,
             streamAutoPlayRegex = streamAutoPlayRegex,
             streamAutoPlayTimeoutSeconds = streamAutoPlayTimeoutSeconds,
+            pluginTimeoutSeconds = pluginTimeoutSeconds,
             skipIntroEnabled = skipIntroEnabled,
             autoSkipSegmentTypes = autoSkipSegmentTypes,
             animeSkipEnabled = animeSkipEnabled,

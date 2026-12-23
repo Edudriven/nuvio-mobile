@@ -1231,6 +1231,23 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
+    actual fun loadPluginTimeoutSeconds(): Int? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of("plugin_timeout_seconds")
+            if (sharedPreferences.contains(key)) {
+                sharedPreferences.getInt(key, 35)
+            } else {
+                null
+            }
+        }
+
+    actual fun savePluginTimeoutSeconds(seconds: Int) {
+        preferences
+            ?.edit()
+            ?.putInt(ProfileScopedKey.of("plugin_timeout_seconds"), seconds)
+            ?.apply()
+    }
+
     actual fun loadSkipIntroEnabled(): Boolean? =
         preferences?.let { sharedPreferences ->
             val key = ProfileScopedKey.of(skipIntroEnabledKey)
