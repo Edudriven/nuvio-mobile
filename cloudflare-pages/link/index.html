@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c10" />
+  <title>Link TV — Nuvio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07080b;
+      --card: rgba(255, 255, 255, 0.045);
+      --card-border: rgba(255, 255, 255, 0.1);
+      --text: #f5f7f8;
+      --muted: #98a0ab;
+      --primary: #ffffff;
+      --primary-text: #0a0b0e;
+      --accent: #3b82f6;
+      --danger-bg: rgba(239, 68, 68, 0.14);
+      --danger-text: #fca5a5;
+      --ok-bg: rgba(34, 197, 94, 0.14);
+      --ok-text: #86efac;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(900px 520px at 50% -10%, rgba(59, 130, 246, 0.22), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 22px;
+      padding: 28px 24px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .brand {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 0 0 6px;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      margin: 0 0 22px;
+    }
+    .code-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    input {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input:focus {
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+    input.code-input {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    .btn {
+      width: 100%;
+      border: 0;
+      border-radius: 13px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 650;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-text);
+    }
+    .btn-accent {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+    }
+    .btn-link {
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px;
+    }
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      margin: 18px 0;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--card-border);
+    }
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .device-pill {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      font-size: 14px;
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+    .status {
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.45;
+      margin-top: 14px;
+      display: none;
+    }
+    .status.show { display: block; }
+    .status.error { background: var(--danger-bg); color: var(--danger-text); }
+    .status.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .hidden { display: none !important; }
+    .user-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .user-email {
+      color: var(--text);
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .footnote {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 class="brand">Nuvio</h1>
+    <p class="subtitle">Approve sign-in on your TV using your Nuvio Mobile app or your email and password.</p>
+
+    <div class="code-box">
+      <label for="codeInput">TV Code</label>
+      <input
+        id="codeInput"
+        class="code-input"
+        type="text"
+        maxlength="7"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        placeholder="ABC123"
+      />
+    </div>
+
+    <a id="openAppBtn" class="btn btn-accent" href="nuvio://link">
+      Approve in Nuvio Mobile
+    </a>
+
+    <div class="divider">or continue in browser</div>
+
+    <!-- Signed-out form -->
+    <section id="authSection" class="stack">
+      <input
+        id="emailInput"
+        type="email"
+        autocomplete="email"
+        placeholder="Email address"
+      />
+      <input
+        id="passwordInput"
+        type="password"
+        autocomplete="current-password"
+        placeholder="Password (6+ chars for new account)"
+      />
+      <button id="authSubmitBtn" class="btn btn-primary" type="button">
+        Sign In &amp; Approve TV
+      </button>
+      <button id="toggleModeBtn" class="btn btn-link" type="button">
+        Need an account? Create one
+      </button>
+    </section>
+
+    <!-- Signed-in section -->
+    <section id="approveSection" class="hidden">
+      <div class="user-row">
+        <span>Signed in as <span id="userEmail" class="user-email"></span></span>
+        <button id="signOutBtn" class="btn-link" type="button" style="border:0;cursor:pointer;padding:0;">Sign out</button>
+      </div>
+      <div id="deviceInfo" class="device-pill hidden"></div>
+      <button id="approveBtn" class="btn btn-primary" type="button">
+        Approve TV Sign-In
+      </button>
+    </section>
+
+    <div id="statusBox" class="status" role="status" aria-live="polite"></div>
+
+    <p class="footnote">Your password is sent directly over HTTPS to Supabase Auth and never shared with your TV.</p>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://iuyyetmdceyqfnqryzge.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_FeQ4Fg3Ef1ZGXhCC_PS6Dw_6mBO3z1z";
+    const SESSION_KEY = "nuvio_link_session_v1";
+
+    const codeInput = document.getElementById("codeInput");
+    const openAppBtn = document.getElementById("openAppBtn");
+    const authSection = document.getElementById("authSection");
+    const approveSection = document.getElementById("approveSection");
+    const emailInput = document.getElementById("emailInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const authSubmitBtn = document.getElementById("authSubmitBtn");
+    const toggleModeBtn = document.getElementById("toggleModeBtn");
+    const userEmail = document.getElementById("userEmail");
+    const signOutBtn = document.getElementById("signOutBtn");
+    const deviceInfo = document.getElementById("deviceInfo");
+    const approveBtn = document.getElementById("approveBtn");
+    const statusBox = document.getElementById("statusBox");
+
+    let isSignUp = false;
+    let session = loadSession();
+
+    function normalizeCode(raw) {
+      return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    }
+
+    function showStatus(msg, kind) {
+      statusBox.textContent = msg;
+      statusBox.className = "status show " + (kind === "ok" ? "ok" : "error");
+    }
+
+    function clearStatus() {
+      statusBox.textContent = "";
+      statusBox.className = "status";
+    }
+
+    function updateDeepLink() {
+      const code = normalizeCode(codeInput.value);
+      openAppBtn.href = code ? `nuvio://link?code=${encodeURIComponent(code)}` : "nuvio://link";
+    }
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed?.access_token) return null;
+        return parsed;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveSession(next) {
+      session = next;
+      if (next) {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(next));
+      } else {
+        localStorage.removeItem(SESSION_KEY);
+      }
+    }
+
+    async function apiFetch(path, options = {}, token = null) {
+      const headers = {
+        "apikey": SUPABASE_KEY,
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+      const res = await fetch(`${SUPABASE_URL}${path}`, { ...options, headers });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      return { ok: res.ok, status: res.status, data };
+    }
+
+    async function ensureValidSession() {
+      if (!session) return null;
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (session.expires_at && session.expires_at > nowSec + 30) {
+        return session;
+      }
+      if (!session.refresh_token) {
+        saveSession(null);
+        return null;
+      }
+      const res = await apiFetch("/auth/v1/token?grant_type=refresh_token", {
+        method: "POST",
+        body: JSON.stringify({ refresh_token: session.refresh_token }),
+      });
+      if (!res.ok || !res.data?.access_token) {
+        saveSession(null);
+        return null;
+      }
+      const updated = {
+        access_token: res.data.access_token,
+        refresh_token: res.data.refresh_token,
+        expires_at: Math.floor(Date.now() / 1000) + (res.data.expires_in || 3600),
+        user: res.data.user || session.user,
+      };
+      saveSession(updated);
+      return updated;
+    }
+
+    async function refreshDeviceInfo() {
+      const code = normalizeCode(codeInput.value);
+      deviceInfo.classList.add("hidden");
+      if (!code || code.length < 6 || !session) return;
+      const valid = await ensureValidSession();
+      if (!valid) {
+        renderUI();
+        return;
+      }
+      const res = await apiFetch("/rest/v1/rpc/get_device_login_session_info", {
+        method: "POST",
+        body: JSON.stringify({ p_user_code: code }),
+      }, valid.access_token);
+      if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) return;
+      const info = res.data[0];
+      if (info.status === "pending") {
+        deviceInfo.textContent = `Ready to sign in: ${info.device_name || "Nuvio TV"} (${info.user_code})`;
+        deviceInfo.classList.remove("hidden");
+      } else if (info.status === "approved") {
+        deviceInfo.textContent = `${info.device_name || "Nuvio TV"} is already approved.`;
+        deviceInfo.classList.remove("hidden");
+      } else {
+        deviceInfo.textContent = `Code status: ${info.status}. Refresh the QR code on your TV if needed.`;
+        deviceInfo.classList.remove("hidden");
+      }
+    }
+
+    async function approveCode(activeSession) {
+      const code = normalizeCode(codeInput.value);
+      if (code.length !== 6) {
+        showStatus("Please enter the 6-character code shown on your TV.", "error");
+        return false;
+      }
+      const res = await apiFetch("/rest/v1/rpc/approve_device_login_session", {
+        method: "POST",
+        body: JSON.stringify({ p_user_code: code }),
+      }, activeSession.access_token);
+      if (!res.ok) {
+        const msg = (res.data && (res.data.message || res.data.error_description || res.data.error)) || "Failed to approve code.";
+        showStatus(msg, "error");
+        return false;
+      }
+      const row = Array.isArray(res.data) ? res.data[0] : res.data;
+      if (row?.approved) {
+        showStatus(row.message || "Approved! Your TV will sign in shortly.", "ok");
+        deviceInfo.textContent = `Approved: ${row.device_name || "Nuvio TV"} (${code})`;
+        deviceInfo.classList.remove("hidden");
+        return true;
+      }
+      showStatus(row?.message || "Could not approve this code.", "error");
+      return false;
+    }
+
+    function renderUI() {
+      if (session?.access_token) {
+        authSection.classList.add("hidden");
+        approveSection.classList.remove("hidden");
+        userEmail.textContent = session.user?.email || "your account";
+        refreshDeviceInfo();
+      } else {
+        approveSection.classList.add("hidden");
+        authSection.classList.remove("hidden");
+        authSubmitBtn.textContent = isSignUp ? "Create Account & Approve TV" : "Sign In & Approve TV";
+        toggleModeBtn.textContent = isSignUp ? "Already have an account? Sign in" : "Need an account? Create one";
+        passwordInput.autocomplete = isSignUp ? "new-password" : "current-password";
+      }
+    }
+
+    toggleModeBtn.addEventListener("click", () => {
+      isSignUp = !isSignUp;
+      clearStatus();
+      renderUI();
+    });
+
+    authSubmitBtn.addEventListener("click", async () => {
+      clearStatus();
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      if (!email || password.length < (isSignUp ? 6 : 1)) {
+        showStatus(isSignUp ? "Enter your email and a password (at least 6 characters)." : "Enter your email and password.", "error");
+        return;
+      }
+      authSubmitBtn.disabled = true;
+      try {
+        const endpoint = isSignUp ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
+        const res = await apiFetch(endpoint, {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+        if (!res.ok) {
+          const msg = res.data?.error_description || res.data?.msg || res.data?.message || "Authentication failed.";
+          showStatus(msg, "error");
+          return;
+        }
+        const token = res.data?.access_token || res.data?.session?.access_token;
+        const refresh = res.data?.refresh_token || res.data?.session?.refresh_token;
+        const expiresIn = res.data?.expires_in || res.data?.session?.expires_in || 3600;
+        const user = res.data?.user || res.data?.session?.user || { email };
+        if (!token) {
+          showStatus("Account created! Please check your email to confirm, then sign in.", "ok");
+          return;
+        }
+        const newSession = {
+          access_token: token,
+          refresh_token: refresh,
+          expires_at: Math.floor(Date.now() / 1000) + expiresIn,
+          user,
+        };
+        saveSession(newSession);
+        renderUI();
+        if (normalizeCode(codeInput.value).length === 6) {
+          await approveCode(newSession);
+        }
+      } finally {
+        authSubmitBtn.disabled = false;
+      }
+    });
+
+    approveBtn.addEventListener("click", async () => {
+      clearStatus();
+      approveBtn.disabled = true;
+      try {
+        const valid = await ensureValidSession();
+        if (!valid) {
+          renderUI();
+          showStatus("Your session expired. Please sign in again.", "error");
+          return;
+        }
+        await approveCode(valid);
+      } finally {
+        approveBtn.disabled = false;
+      }
+    });
+
+    signOutBtn.addEventListener("click", () => {
+      saveSession(null);
+      deviceInfo.classList.add("hidden");
+      clearStatus();
+      renderUI();
+    });
+
+    codeInput.addEventListener("input", () => {
+      codeInput.value = normalizeCode(codeInput.value);
+      updateDeepLink();
+      if (codeInput.value.length === 6 && session) refreshDeviceInfo();
+    });
+
+    // Initialize from URL query (?code=XXXXXX)
+    const params = new URLSearchParams(window.location.search);
+    const initialCode = normalizeCode(params.get("code") || params.get("user_code") || "");
+    if (initialCode) codeInput.value = initialCode;
+    updateDeepLink();
+    (async () => {
+      if (session) await ensureValidSession();
+      renderUI();
+    })();
+  </script>
+</body>
+</html>

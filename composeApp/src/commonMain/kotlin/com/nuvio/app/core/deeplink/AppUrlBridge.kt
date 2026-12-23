@@ -26,6 +26,10 @@ internal sealed interface AppDeepLink {
     data class Party(
         val code: String,
     ) : AppDeepLink
+
+    data class DeviceLink(
+        val code: String,
+    ) : AppDeepLink
 }
 
 internal object AppDeepLinkRepository {
@@ -52,6 +56,11 @@ fun handleAppUrl(url: String) {
 
     ensureTrackingProvidersRegistered()
     TrackingProviderRegistry.handleAuthCallback(normalizedUrl)
+    val parsed = parseAppDeepLink(normalizedUrl)
+    if (parsed is AppDeepLink.DeviceLink) {
+        com.nuvio.app.core.auth.TvLoginApprovalRepository.requestApproval(parsed.code)
+        return
+    }
     AppDeepLinkRepository.handleUrl(normalizedUrl)
 }
 
@@ -103,6 +112,12 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
         "downloads" -> AppDeepLink.Downloads
 
         "party" -> partyDeepLink(pathSegments.firstOrNull() ?: firstParameter(parsedUrl, "code"))
+
+        "link", "tv-login" -> {
+            val rawCode = firstParameter(parsedUrl, "code", "user_code") ?: pathSegments.firstOrNull()
+            val normalized = com.nuvio.app.core.auth.normalizeDeviceLinkCode(rawCode)
+            if (normalized.length == 6) AppDeepLink.DeviceLink(code = normalized) else null
+        }
 
         "auth" -> null
 
