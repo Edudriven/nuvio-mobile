@@ -19,7 +19,7 @@ jobs:
   full-release-build:
     name: Build fullRelease APKs
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
 
     steps:
       - name: Notify Discord (Start)
@@ -123,8 +123,8 @@ jobs:
           echo "BUILD_VERSION=${BUILD_VERSION}" >> "$GITHUB_ENV"
 
       - name: Build fullRelease APKs
-        timeout-minutes: 35
-        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pnuvio.app.versionName="${BUILD_VERSION}" --no-daemon --console=plain --stacktrace
+        timeout-minutes: 45
+        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pnuvio.app.versionName="${BUILD_VERSION}" -Dorg.gradle.jvmargs="-Xmx4096M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m" -Dkotlin.daemon.jvmargs="-Xmx4096M" -Dorg.gradle.workers.max=2 --no-daemon --console=plain --stacktrace
 
       - name: Upload fullRelease APKs
         uses: actions/upload-artifact@v7
