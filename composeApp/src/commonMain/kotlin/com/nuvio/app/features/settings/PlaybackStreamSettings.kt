@@ -163,8 +163,7 @@ internal fun PlaybackStreamSettings(
                 val dohProvider by com.nuvio.app.core.network.DohSettingsRepository.provider.collectAsStateWithLifecycle()
                 SettingsNavigationRow(
                     title = "Proxy DNS (DoH)",
-                    value = dohProvider.label,
-                    description = "Encrypted DNS (Google, Cloudflare, AdGuard) applied immediately",
+                    description = "${dohProvider.label} · Tap to switch (applied immediately)",
                     isTablet = isTablet,
                     onClick = {
                         val all = com.nuvio.app.core.network.DohProvider.entries
