@@ -26,6 +26,9 @@ internal fun StreamLoadingScreen(
     /** Replaces the generic preparing text, such as the release automatic fallback is trying. */
     preparingMessage: String? = null,
 ) {
+    val totalProviders = state.groups.size
+    val completedProviders = state.groups.count { !it.isLoading }
+    val progressSuffix = if (totalProviders > 0) " ($completedProviders/$totalProviders)" else ""
     val message = when {
         !showStatus -> null
         resolvingDebridStream -> stringResource(Res.string.debrid_resolving_stream)
@@ -34,7 +37,7 @@ internal fun StreamLoadingScreen(
         state.overlayMessage == stringResource(Res.string.streams_loading_subtitles) -> subtitleLoadingStatusMessage()
         state.overlayMessage != null -> state.overlayMessage
         state.autoPlayStream != null -> stringResource(Res.string.player_loading_preparing)
-        else -> stringResource(Res.string.streams_finding_source)
+        else -> "${stringResource(Res.string.streams_finding_source)}$progressSuffix"
     }
     OpeningOverlay(
         artwork = launch.background ?: launch.poster,
