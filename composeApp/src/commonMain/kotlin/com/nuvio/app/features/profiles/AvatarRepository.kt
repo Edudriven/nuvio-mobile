@@ -190,14 +190,14 @@ object AvatarRepository {
     }
 
     private fun defaultPublicAvatars(): List<AvatarCatalogItem> = listOf(
-        AvatarCatalogItem("pub-1", "Nova", "https://api.dicebear.com/9.x/thumbs/png?seed=Nova&size=256", "Characters", 1, "#1F2937"),
-        AvatarCatalogItem("pub-2", "Pixel", "https://api.dicebear.com/9.x/bottts/png?seed=Pixel&size=256", "Robots", 2, "#1E3A5F"),
-        AvatarCatalogItem("pub-3", "Echo", "https://api.dicebear.com/9.x/adventurer/png?seed=Echo&size=256", "Characters", 3, "#312E81"),
-        AvatarCatalogItem("pub-4", "Spark", "https://api.dicebear.com/9.x/fun-emoji/png?seed=Spark&size=256", "Fun", 4, "#3B0764"),
-        AvatarCatalogItem("pub-5", "Atlas", "https://api.dicebear.com/9.x/avataaars/png?seed=Atlas&size=256", "Characters", 5, "#14532D"),
-        AvatarCatalogItem("pub-6", "Volt", "https://api.dicebear.com/9.x/bottts/png?seed=Volt&size=256", "Robots", 6, "#7C2D12"),
-        AvatarCatalogItem("pub-7", "Luna", "https://api.dicebear.com/9.x/adventurer/png?seed=Luna&size=256", "Characters", 7, "#831843"),
-        AvatarCatalogItem("pub-8", "Blaze", "https://api.dicebear.com/9.x/thumbs/png?seed=Blaze&size=256", "Fun", 8, "#0F172A"),
+        AvatarCatalogItem("pub-1", "Nova", "https://api.dicebear.com/9.x/thumbs/png?seed=Nova&size=256", "Characters", 1, bgColor = "#1F2937"),
+        AvatarCatalogItem("pub-2", "Pixel", "https://api.dicebear.com/9.x/bottts/png?seed=Pixel&size=256", "Robots", 2, bgColor = "#1E3A5F"),
+        AvatarCatalogItem("pub-3", "Echo", "https://api.dicebear.com/9.x/adventurer/png?seed=Echo&size=256", "Characters", 3, bgColor = "#312E81"),
+        AvatarCatalogItem("pub-4", "Spark", "https://api.dicebear.com/9.x/fun-emoji/png?seed=Spark&size=256", "Fun", 4, bgColor = "#3B0764"),
+        AvatarCatalogItem("pub-5", "Atlas", "https://api.dicebear.com/9.x/avataaars/png?seed=Atlas&size=256", "Characters", 5, bgColor = "#14532D"),
+        AvatarCatalogItem("pub-6", "Volt", "https://api.dicebear.com/9.x/bottts/png?seed=Volt&size=256", "Robots", 6, bgColor = "#7C2D12"),
+        AvatarCatalogItem("pub-7", "Luna", "https://api.dicebear.com/9.x/adventurer/png?seed=Luna&size=256", "Characters", 7, bgColor = "#831843"),
+        AvatarCatalogItem("pub-8", "Blaze", "https://api.dicebear.com/9.x/thumbs/png?seed=Blaze&size=256", "Fun", 8, bgColor = "#0F172A"),
     )
 
     private suspend fun fetchMemberCatalog() {

@@ -309,11 +309,12 @@ private fun TmdbApiBaseUrlRow(
                 Text("api.themoviedb.org")
             }
         }
-        SettingsTextField(
+        androidx.compose.material3.OutlinedTextField(
             value = draft,
             onValueChange = { draft = it },
             modifier = Modifier.fillMaxWidth(),
-            label = "TMDB Base URL",
+            label = { Text("TMDB Base URL") },
+            singleLine = true,
         )
         Button(
             onClick = {

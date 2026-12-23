@@ -160,7 +160,7 @@ internal fun PlaybackStreamSettings(
                     }
                 }
                 SettingsGroupDivider(isTablet = isTablet)
-                val dohProvider by com.nuvio.app.core.network.DohSettingsRepository.provider.collectAsState()
+                val dohProvider by com.nuvio.app.core.network.DohSettingsRepository.provider.collectAsStateWithLifecycle()
                 SettingsNavigationRow(
                     title = "Proxy DNS (DoH)",
                     value = dohProvider.label,
