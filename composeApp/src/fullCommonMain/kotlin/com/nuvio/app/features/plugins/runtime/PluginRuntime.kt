@@ -41,7 +41,7 @@ import org.jetbrains.compose.resources.getString
 internal const val MAX_CONCURRENT_PLUGINS = 10
 
 internal fun pluginTimeoutMs(): Long =
-    (com.nuvio.app.features.player.PlayerSettingsRepository.snapshot().pluginTimeoutSeconds
+    (com.nuvio.app.features.player.PlayerSettingsRepository.uiState.value.pluginTimeoutSeconds
         .coerceIn(com.nuvio.app.features.player.PLUGIN_TIMEOUT_SECONDS_RANGE)) * 1_000L
 
 internal object PluginRuntime {
