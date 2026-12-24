@@ -110,6 +110,10 @@ object SupabaseProgressSyncAdapter : ProgressSyncAdapter {
             putSyncOriginClientId()
         }
         SupabaseProvider.client.postgrest.rpc("sync_push_watch_progress", params)
+        com.nuvio.app.core.sync.RealtimeSyncCoordinator.notifyPushed(
+            com.nuvio.app.core.sync.RealtimeSyncScope.WATCH_PROGRESS,
+            profileId,
+        )
     }
 
     override suspend fun delete(
@@ -123,6 +127,10 @@ object SupabaseProgressSyncAdapter : ProgressSyncAdapter {
             putSyncOriginClientId()
         }
         SupabaseProvider.client.postgrest.rpc("sync_delete_watch_progress", params)
+        com.nuvio.app.core.sync.RealtimeSyncCoordinator.notifyPushed(
+            com.nuvio.app.core.sync.RealtimeSyncScope.WATCH_PROGRESS,
+            profileId,
+        )
     }
 
 }

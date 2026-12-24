@@ -451,6 +451,10 @@ object AddonRepository {
                     putSyncOriginClientId()
                 }
                 SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
+                com.nuvio.app.core.sync.RealtimeSyncCoordinator.notifyPushed(
+                    com.nuvio.app.core.sync.RealtimeSyncScope.ADDONS,
+                    profileId,
+                )
                 log.d { "pushToServer() — success" }
             } catch (error: CancellationException) {
                 throw error

@@ -230,6 +230,9 @@ object ProfileRepository {
                 putSyncOriginClientId()
             }
             SupabaseProvider.client.postgrest.rpc("sync_push_profiles", params)
+            com.nuvio.app.core.sync.RealtimeSyncCoordinator.notifyPushed(
+                com.nuvio.app.core.sync.RealtimeSyncScope.PROFILES,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

@@ -159,6 +159,10 @@ object HomeCatalogSettingsSyncService {
             }
             SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
             cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = jsonElement)
+            com.nuvio.app.core.sync.RealtimeSyncCoordinator.notifyPushed(
+                com.nuvio.app.core.sync.RealtimeSyncScope.HOME_CATALOG_SETTINGS,
+                token.profileId,
+            )
             log.d { "pushToRemote — success" }
         }.onFailure { e ->
             log.e(e) { "pushToRemote — FAILED" }
