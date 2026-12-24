@@ -1454,6 +1454,7 @@ fun MetaDetailsScreen(
                             }
                         }
 
+                        val isSeriesCastTarget = (meta.type == "series" || hasEpisodes) && seriesAction != null
                         DetailHeaderOverlay(
                             meta = meta,
                             isSaved = isSaved,
@@ -1476,6 +1477,19 @@ fun MetaDetailsScreen(
                             },
                             onBack = onBackFromDetails,
                             onToggleSaved = toggleSaved,
+                            castVideoId = if (isSeriesCastTarget) {
+                                seriesStreamVideoId ?: seriesAction?.videoId
+                            } else {
+                                meta.id
+                            },
+                            castSeason = if (isSeriesCastTarget) seriesAction?.seasonNumber else null,
+                            castEpisode = if (isSeriesCastTarget) seriesAction?.episodeNumber else null,
+                            castEpisodeTitle = if (isSeriesCastTarget) seriesAction?.episodeTitle else null,
+                            castPositionMs = if (isSeriesCastTarget) {
+                                seriesAction?.resumePositionMs ?: 0L
+                            } else {
+                                movieProgress?.lastPositionMs ?: 0L
+                            },
                         )
 
                         selectedEpisodeForActions
@@ -1989,6 +2003,11 @@ private fun DetailHeaderOverlay(
     headerBackground: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
+    castVideoId: String? = null,
+    castSeason: Int? = null,
+    castEpisode: Int? = null,
+    castEpisodeTitle: String? = null,
+    castPositionMs: Long = 0L,
 ) {
     val headerTarget = if (isHeroCollapsed.value) 1f else 0f
     val headerProgress by animateFloatAsState(
@@ -2047,11 +2066,16 @@ private fun DetailHeaderOverlay(
                             poster = meta.poster,
                             backdrop = meta.background,
                             logo = meta.logo,
+                            videoId = castVideoId,
+                            season = castSeason,
+                            episode = castEpisode,
+                            episodeTitle = castEpisodeTitle,
+                            positionMs = castPositionMs.coerceAtLeast(0L),
                         ),
                     )
                     showCastToast(
                         if (result.isSuccess) {
-                            "Opened on ${device.name}"
+                            "Playing on ${device.name}"
                         } else {
                             result.exceptionOrNull()?.message ?: "Failed to cast to TV"
                         },
