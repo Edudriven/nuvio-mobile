@@ -42,9 +42,13 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
+import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -196,21 +200,50 @@ fun AuthScreen(
     var isSignUp by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
+    var inviteCode by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var isLoading by rememberSaveable { mutableStateOf(false) }
+    var showForgotPasswordDialog by rememberSaveable { mutableStateOf(false) }
+    var forgotEmail by rememberSaveable { mutableStateOf("") }
+    var forgotSending by rememberSaveable { mutableStateOf(false) }
+    var forgotStatusMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var emailFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var passwordFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var showServerSheet by rememberSaveable { mutableStateOf(false) }
     var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
     fun submitAuth() {
-        if (email.isBlank() || password.length < 6 || isLoading) return
+        if (isLoading) return
+        val trimmedEmail = email.trim()
+        if (!Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(trimmedEmail)) {
+            AuthRepository.setError("Please enter a valid email address.")
+            return
+        }
+        if (isSignUp) {
+            if (password.length < 8) {
+                AuthRepository.setError("Password must be at least 8 characters.")
+                return
+            }
+            if (password != confirmPassword) {
+                AuthRepository.setError("Passwords do not match.")
+                return
+            }
+            if (inviteCode.isBlank()) {
+                AuthRepository.setError("Invite code is required.")
+                return
+            }
+        } else if (password.length < 6) {
+            AuthRepository.setError("Password must be at least 6 characters.")
+            return
+        }
         DeviceLinkAuthRepository.cancel()
         isLoading = true
         focusManager.clearFocus(force = true)
         scope.launch {
-            if (isSignUp) AuthRepository.signUpWithEmail(email, password)
-            else AuthRepository.signInWithEmail(email, password)
+            if (isSignUp) AuthRepository.signUpWithEmail(trimmedEmail, password, inviteCode)
+            else AuthRepository.signInWithEmail(trimmedEmail, password)
             isLoading = false
         }
     }
@@ -218,6 +251,7 @@ fun AuthScreen(
     fun toggleAuthMode() {
         DeviceLinkAuthRepository.cancel()
         isSignUp = !isSignUp
+        confirmPassword = ""
         AuthRepository.clearError()
     }
 
@@ -283,7 +317,10 @@ fun AuthScreen(
                         isSignUp = isSignUp,
                         email = email,
                         password = password,
+                        confirmPassword = confirmPassword,
+                        inviteCode = inviteCode,
                         passwordVisible = passwordVisible,
+                        confirmPasswordVisible = confirmPasswordVisible,
                         isLoading = isLoading,
                         authError = authError,
                         deviceLinkAuthState = deviceLinkAuthState,
@@ -301,7 +338,21 @@ fun AuthScreen(
                             password = it
                             AuthRepository.clearError()
                         },
+                        onConfirmPasswordChange = {
+                            confirmPassword = it
+                            AuthRepository.clearError()
+                        },
+                        onInviteCodeChange = {
+                            inviteCode = it
+                            AuthRepository.clearError()
+                        },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
+                        onConfirmPasswordVisibilityToggle = { confirmPasswordVisible = !confirmPasswordVisible },
+                        onForgotPasswordClick = {
+                            forgotEmail = email.trim()
+                            forgotStatusMessage = null
+                            showForgotPasswordDialog = true
+                        },
                         onSubmit = ::submitAuth,
                         onToggleAuthMode = ::toggleAuthMode,
                         onContinueWithoutAccount = {
@@ -319,7 +370,10 @@ fun AuthScreen(
                         isSignUp = isSignUp,
                         email = email,
                         password = password,
+                        confirmPassword = confirmPassword,
+                        inviteCode = inviteCode,
                         passwordVisible = passwordVisible,
+                        confirmPasswordVisible = confirmPasswordVisible,
                         isLoading = isLoading,
                         authError = authError,
                         deviceLinkAuthState = deviceLinkAuthState,
@@ -333,7 +387,21 @@ fun AuthScreen(
                             password = it
                             AuthRepository.clearError()
                         },
+                        onConfirmPasswordChange = {
+                            confirmPassword = it
+                            AuthRepository.clearError()
+                        },
+                        onInviteCodeChange = {
+                            inviteCode = it
+                            AuthRepository.clearError()
+                        },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
+                        onConfirmPasswordVisibilityToggle = { confirmPasswordVisible = !confirmPasswordVisible },
+                        onForgotPasswordClick = {
+                            forgotEmail = email.trim()
+                            forgotStatusMessage = null
+                            showForgotPasswordDialog = true
+                        },
                         onSubmit = ::submitAuth,
                         onToggleAuthMode = ::toggleAuthMode,
                         onContinueWithoutAccount = {
@@ -366,6 +434,67 @@ fun AuthScreen(
                     .padding(start = 8.dp, top = statusBarTop + 4.dp),
             )
         }
+    }
+
+    if (showForgotPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!forgotSending) showForgotPasswordDialog = false },
+            title = { Text("Reset Password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Enter your account email and we'll send you a password reset link.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    OutlinedTextField(
+                        value = forgotEmail,
+                        onValueChange = {
+                            forgotEmail = it
+                            forgotStatusMessage = null
+                        },
+                        singleLine = true,
+                        label = { Text("Email") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    forgotStatusMessage?.let { msg ->
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !forgotSending && forgotEmail.trim().isNotEmpty(),
+                    onClick = {
+                        val target = forgotEmail.trim()
+                        if (!Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(target)) {
+                            forgotStatusMessage = "Please enter a valid email address."
+                            return@TextButton
+                        }
+                        forgotSending = true
+                        scope.launch {
+                            AuthRepository.resetPasswordForEmail(target)
+                            forgotSending = false
+                            forgotStatusMessage = "If an account exists for $target, a password reset link has been sent."
+                        }
+                    },
+                ) {
+                    Text(if (forgotSending) "Sending..." else "Send Reset Link")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !forgotSending,
+                    onClick = { showForgotPasswordDialog = false },
+                ) {
+                    Text("Close")
+                }
+            },
+        )
     }
 
     if (
@@ -416,7 +545,10 @@ private fun AuthMobileLayout(
     isSignUp: Boolean,
     email: String,
     password: String,
+    confirmPassword: String,
+    inviteCode: String,
     passwordVisible: Boolean,
+    confirmPasswordVisible: Boolean,
     isLoading: Boolean,
     authError: String?,
     deviceLinkAuthState: DeviceLinkAuthState,
@@ -424,7 +556,11 @@ private fun AuthMobileLayout(
     statusBarTop: Dp,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onInviteCodeChange: (String) -> Unit,
     onPasswordVisibilityToggle: () -> Unit,
+    onConfirmPasswordVisibilityToggle: () -> Unit,
+    onForgotPasswordClick: () -> Unit,
     onSubmit: () -> Unit,
     onToggleAuthMode: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
@@ -477,7 +613,10 @@ private fun AuthMobileLayout(
                 isSignUp = isSignUp,
                 email = email,
                 password = password,
+                confirmPassword = confirmPassword,
+                inviteCode = inviteCode,
                 passwordVisible = passwordVisible,
+                confirmPasswordVisible = confirmPasswordVisible,
                 isLoading = isLoading,
                 authError = authError,
                 deviceLinkAuthState = deviceLinkAuthState,
@@ -485,7 +624,11 @@ private fun AuthMobileLayout(
                 metrics = MobileAuthFormMetrics,
                 onEmailChange = onEmailChange,
                 onPasswordChange = onPasswordChange,
+                onConfirmPasswordChange = onConfirmPasswordChange,
+                onInviteCodeChange = onInviteCodeChange,
                 onPasswordVisibilityToggle = onPasswordVisibilityToggle,
+                onConfirmPasswordVisibilityToggle = onConfirmPasswordVisibilityToggle,
+                onForgotPasswordClick = onForgotPasswordClick,
                 onSubmit = onSubmit,
                 onToggleAuthMode = onToggleAuthMode,
                 onContinueWithoutAccount = onContinueWithoutAccount,
@@ -504,7 +647,10 @@ private fun AuthLargeLayout(
     isSignUp: Boolean,
     email: String,
     password: String,
+    confirmPassword: String,
+    inviteCode: String,
     passwordVisible: Boolean,
+    confirmPasswordVisible: Boolean,
     isLoading: Boolean,
     authError: String?,
     deviceLinkAuthState: DeviceLinkAuthState,
@@ -516,7 +662,11 @@ private fun AuthLargeLayout(
     scale: Float,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onInviteCodeChange: (String) -> Unit,
     onPasswordVisibilityToggle: () -> Unit,
+    onConfirmPasswordVisibilityToggle: () -> Unit,
+    onForgotPasswordClick: () -> Unit,
     onSubmit: () -> Unit,
     onToggleAuthMode: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
@@ -606,7 +756,10 @@ private fun AuthLargeLayout(
                     isSignUp = isSignUp,
                     email = email,
                     password = password,
+                    confirmPassword = confirmPassword,
+                    inviteCode = inviteCode,
                     passwordVisible = passwordVisible,
+                    confirmPasswordVisible = confirmPasswordVisible,
                     isLoading = isLoading,
                     authError = authError,
                     deviceLinkAuthState = deviceLinkAuthState,
@@ -615,7 +768,11 @@ private fun AuthLargeLayout(
                     scale = scale,
                     onEmailChange = onEmailChange,
                     onPasswordChange = onPasswordChange,
+                    onConfirmPasswordChange = onConfirmPasswordChange,
+                    onInviteCodeChange = onInviteCodeChange,
                     onPasswordVisibilityToggle = onPasswordVisibilityToggle,
+                    onConfirmPasswordVisibilityToggle = onConfirmPasswordVisibilityToggle,
+                    onForgotPasswordClick = onForgotPasswordClick,
                     onSubmit = onSubmit,
                     onToggleAuthMode = onToggleAuthMode,
                     onContinueWithoutAccount = onContinueWithoutAccount,
@@ -695,7 +852,10 @@ private fun AuthForm(
     isSignUp: Boolean,
     email: String,
     password: String,
+    confirmPassword: String,
+    inviteCode: String,
     passwordVisible: Boolean,
+    confirmPasswordVisible: Boolean,
     isLoading: Boolean,
     authError: String?,
     deviceLinkAuthState: DeviceLinkAuthState,
@@ -704,7 +864,11 @@ private fun AuthForm(
     scale: Float = 1f,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onInviteCodeChange: (String) -> Unit,
     onPasswordVisibilityToggle: () -> Unit,
+    onConfirmPasswordVisibilityToggle: () -> Unit,
+    onForgotPasswordClick: () -> Unit,
     onSubmit: () -> Unit,
     onToggleAuthMode: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
@@ -738,7 +902,7 @@ private fun AuthForm(
         AuthTextField(
             value = password,
             onValueChange = onPasswordChange,
-            placeholder = stringResource(Res.string.compose_auth_password),
+            placeholder = if (isSignUp) "Password (8+ characters)" else stringResource(Res.string.compose_auth_password),
             icon = Icons.Rounded.Lock,
             metrics = metrics,
             scale = scale,
@@ -750,12 +914,66 @@ private fun AuthForm(
             },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done,
+                imeAction = if (isSignUp) ImeAction.Next else ImeAction.Done,
             ),
             keyboardActions = KeyboardActions(
-                onDone = { onSubmit() },
+                onDone = { if (!isSignUp) onSubmit() },
             ),
         )
+
+        if (isSignUp) {
+            Spacer(modifier = Modifier.height(14.dp))
+
+            AuthTextField(
+                value = confirmPassword,
+                onValueChange = onConfirmPasswordChange,
+                placeholder = "Confirm password",
+                icon = Icons.Rounded.Lock,
+                metrics = metrics,
+                scale = scale,
+                isPassword = true,
+                passwordVisible = confirmPasswordVisible,
+                onPasswordVisibilityToggle = onConfirmPasswordVisibilityToggle,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Next,
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            AuthTextField(
+                value = inviteCode,
+                onValueChange = onInviteCodeChange,
+                placeholder = "Invite code (e.g. NUVIO-...)",
+                icon = Icons.Rounded.VpnKey,
+                metrics = metrics,
+                scale = scale,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Ascii,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { onSubmit() },
+                ),
+            )
+        } else {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Text(
+                    text = "Forgot password?",
+                    modifier = Modifier.clickable(onClick = onForgotPasswordClick),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = AuthTextSecondary,
+                        fontSize = (13f * scale).sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                )
+            }
+        }
 
         authError?.let { errorText ->
             Spacer(modifier = Modifier.height(12.dp))

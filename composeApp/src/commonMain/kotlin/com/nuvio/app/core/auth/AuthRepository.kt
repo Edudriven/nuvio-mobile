@@ -9,6 +9,8 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.functions.functions
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
@@ -22,6 +24,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -125,23 +133,67 @@ object AuthRepository {
         )
     }
 
-    suspend fun signUpWithEmail(email: String, password: String): Result<Unit> = runCatching {
+    fun setError(message: String?) {
+        _error.value = message
+    }
+
+    suspend fun signUpWithEmail(
+        email: String,
+        password: String,
+        inviteCode: String,
+    ): Result<Unit> = runCatching {
         _error.value = null
-        SupabaseProvider.client.auth.signUpWith(Email) {
-            this.email = email
+        val payload = buildJsonObject {
+            put("email", email.trim())
+            put("password", password)
+            put("inviteCode", inviteCode.trim().uppercase())
+            put("clientType", "mobile")
+        }
+        val response = SupabaseProvider.client.functions.invoke("signup-with-invite", payload)
+        val bodyText = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            val errorMsg = runCatching {
+                Json.parseToJsonElement(bodyText).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+            }.getOrNull()
+            throw IllegalStateException(errorMsg ?: "Sign up failed (${response.status.value})")
+        }
+        SupabaseProvider.client.auth.signInWith(Email) {
+            this.email = email.trim()
             this.password = password
         }
         Unit
     }.onFailure { e ->
         log.e(e) { "Email sign-up failed" }
-        _error.value = e.safeAuthErrorDescription()
+        _error.value = (e as? IllegalStateException)?.message
+            ?: e.safeAuthErrorDescription()
             ?: getString(Res.string.auth_sign_up_failed)
+    }
+
+    suspend fun resetPasswordForEmail(email: String): Result<Unit> = runCatching {
+        _error.value = null
+        SupabaseProvider.client.auth.resetPasswordForEmail(
+            email = email.trim(),
+            redirectUrl = "https://nuvio-link.pages.dev/reset-password",
+        )
+        Unit
+    }.onFailure { e ->
+        log.e(e) { "Password reset request failed" }
+        _error.value = e.safeAuthErrorDescription() ?: "Unable to send password reset email."
+    }
+
+    suspend fun changePassword(newPassword: String): Result<Unit> = runCatching {
+        SupabaseProvider.client.auth.updateUser {
+            password = newPassword
+        }
+        Unit
+    }.onFailure { e ->
+        log.e(e) { "Change password failed" }
     }
 
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
         _error.value = null
         SupabaseProvider.client.auth.signInWith(Email) {
-            this.email = email
+            this.email = email.trim()
             this.password = password
         }
     }.onFailure { e ->

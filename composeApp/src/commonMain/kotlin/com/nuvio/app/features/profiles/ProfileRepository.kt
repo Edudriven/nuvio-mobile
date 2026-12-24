@@ -252,6 +252,10 @@ object ProfileRepository {
         avatarUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
     ): ProfileCreationResult = profileCreationMutex.withLock {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty() || trimmedName.length > 24) {
+            return@withLock ProfileCreationResult.InvalidName
+        }
         val authState = AuthRepository.state.value as? AuthState.Authenticated
             ?: return@withLock ProfileCreationResult.SignInRequired
         val existing = if (authState.isAnonymous) {
@@ -261,6 +265,9 @@ object ProfileRepository {
         }
         if (AuthRepository.state.value != authState) return@withLock ProfileCreationResult.SignInRequired
         if (existing == null) return@withLock ProfileCreationResult.Failed
+        if (existing.any { it.name.trim().equals(trimmedName, ignoreCase = true) }) {
+            return@withLock ProfileCreationResult.DuplicateName
+        }
         val occupiedIndexes = existing.map { it.profileIndex }.toSet()
         val nextIndex = (1..MAX_PROFILES).firstOrNull { it !in occupiedIndexes }
             ?: return@withLock ProfileCreationResult.LimitReached
@@ -279,7 +286,7 @@ object ProfileRepository {
             )
         } + ProfilePushPayload(
             profileIndex = nextIndex,
-            name = name,
+            name = trimmedName,
             avatarColorHex = avatarColorHex,
             usesPrimaryAddons = usesPrimaryAddons,
             avatarId = avatarId,

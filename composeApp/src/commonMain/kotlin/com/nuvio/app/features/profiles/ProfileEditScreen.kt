@@ -324,6 +324,8 @@ fun ProfileEditScreen(
                             ProfileCreationResult.Failed -> createError = Res.string.profile_create_failed
                             ProfileCreationResult.LimitReached -> createError = Res.string.profile_create_limit_reached
                             ProfileCreationResult.SignInRequired -> createError = Res.string.profile_create_sign_in_required
+                            ProfileCreationResult.InvalidName -> createError = Res.string.profile_create_invalid_name
+                            ProfileCreationResult.DuplicateName -> createError = Res.string.profile_create_duplicate_name
                         }
                     }
                 },

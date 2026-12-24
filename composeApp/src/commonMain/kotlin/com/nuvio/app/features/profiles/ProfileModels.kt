@@ -12,6 +12,8 @@ enum class ProfileCreationResult {
     Failed,
     LimitReached,
     SignInRequired,
+    InvalidName,
+    DuplicateName,
 }
 
 @Serializable

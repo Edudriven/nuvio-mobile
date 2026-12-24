@@ -20,6 +20,7 @@ import io.github.jan.supabase.realtime.realtime
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,7 +63,10 @@ private const val REALTIME_DEBOUNCE_MS = 450L
 
 internal object RealtimeSyncCoordinator {
     private val log = Logger.withTag("RealtimeSync")
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        log.e(throwable) { "Uncaught realtime sync error" }
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + exceptionHandler)
     private val lock = SynchronizedObject()
     private val localSenderId = buildString {
         repeat(12) { append(Random.nextInt(0, 36).toString(36)) }
@@ -167,8 +171,14 @@ internal object RealtimeSyncCoordinator {
                 }
             }
             val job = scope.launch {
-                channel.broadcastFlow<JsonObject>(REALTIME_SYNC_EVENT).collect { payload ->
-                    handleIncomingPayload(payload)
+                try {
+                    channel.broadcastFlow<JsonObject>(REALTIME_SYNC_EVENT).collect { payload ->
+                        handleIncomingPayload(payload)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    log.w(t) { "Realtime broadcastFlow error" }
                 }
             }
             synchronized(lock) {

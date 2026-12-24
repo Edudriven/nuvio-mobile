@@ -15,6 +15,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,8 +34,11 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 object CastRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("CastRepository")
+    private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        log.e(throwable) { "Uncaught CastRepository error" }
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + exceptionHandler)
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -71,14 +76,20 @@ object CastRepository {
         if (started) return
         started = true
         scope.launch {
-            AuthRepository.state.collect { auth ->
-                val hash = currentAccountHash(auth)
-                if (hash != null) {
-                    CastDiscoveryPlatform.startDiscovery()
-                } else {
-                    CastDiscoveryPlatform.stopDiscovery()
-                    disconnect()
+            try {
+                AuthRepository.state.collect { auth ->
+                    val hash = currentAccountHash(auth)
+                    if (hash != null) {
+                        CastDiscoveryPlatform.startDiscovery()
+                    } else {
+                        CastDiscoveryPlatform.stopDiscovery()
+                        disconnect()
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                log.e(t) { "CastRepository ensureStarted loop failed" }
             }
         }
         scope.launch {
