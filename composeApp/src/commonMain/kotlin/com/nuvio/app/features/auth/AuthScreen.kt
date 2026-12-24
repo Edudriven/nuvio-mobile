@@ -35,7 +35,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -443,7 +445,7 @@ fun AuthScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Enter your account email and we'll send you a password reset link.",
+                        text = "Enter your account email and we'll send you a one-time password reset link (expires in 1 hour).",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedTextField(
@@ -939,6 +941,32 @@ private fun AuthForm(
                     imeAction = ImeAction.Next,
                 ),
             )
+
+            if (confirmPassword.isNotEmpty()) {
+                val passwordsMatch = password == confirmPassword
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = if (passwordsMatch) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp * scale),
+                        tint = if (passwordsMatch) Color(0xFF4ADE80) else MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        text = if (passwordsMatch) "Passwords match" else "Passwords do not match",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = if (passwordsMatch) Color(0xFF4ADE80) else MaterialTheme.colorScheme.error,
+                            fontSize = (12.5f * scale).sp,
+                        ),
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 

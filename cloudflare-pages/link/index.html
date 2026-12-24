@@ -229,6 +229,27 @@
       color: var(--muted);
       line-height: 1.45;
     }
+    .match-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      margin-top: -6px;
+      padding-left: 2px;
+    }
+    .match-indicator.match { color: #86efac; }
+    .match-indicator.mismatch { color: #fca5a5; }
+    .invite-banner {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      color: #bfdbfe;
+      font-size: 12.5px;
+      line-height: 1.4;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -273,6 +294,7 @@
 
     <!-- Signed-out form -->
     <section id="authSection" class="stack">
+      <div id="inviteBanner" class="invite-banner hidden"></div>
       <input
         id="emailInput"
         type="email"
@@ -292,6 +314,7 @@
         autocomplete="new-password"
         placeholder="Confirm password"
       />
+      <div id="matchIndicator" class="match-indicator hidden" aria-live="polite"></div>
       <input
         id="inviteCodeInput"
         class="hidden"
@@ -350,6 +373,8 @@
     const emailInput = document.getElementById("emailInput");
     const passwordInput = document.getElementById("passwordInput");
     const confirmPasswordInput = document.getElementById("confirmPasswordInput");
+    const matchIndicator = document.getElementById("matchIndicator");
+    const inviteBanner = document.getElementById("inviteBanner");
     const inviteCodeInput = document.getElementById("inviteCodeInput");
     const turnstileBox = document.getElementById("turnstileBox");
     const forgotRow = document.getElementById("forgotRow");
@@ -363,9 +388,11 @@
     const statusBox = document.getElementById("statusBox");
 
     let isSignUp = false;
+    let invitePrefilled = false;
     let session = loadSession();
     let turnstileWidgetId = null;
     let turnstileToken = "";
+    let turnstileRetryTimer = null;
 
     function normalizeCode(raw) {
       return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
@@ -504,10 +531,32 @@
       return false;
     }
 
-    function ensureTurnstileRendered() {
+    function updateMatchIndicator() {
+      if (!isSignUp || !confirmPasswordInput.value) {
+        matchIndicator.className = "match-indicator hidden";
+        matchIndicator.textContent = "";
+        return;
+      }
+      if (passwordInput.value === confirmPasswordInput.value) {
+        matchIndicator.className = "match-indicator match";
+        matchIndicator.textContent = "✓ Passwords match";
+      } else {
+        matchIndicator.className = "match-indicator mismatch";
+        matchIndicator.textContent = "✕ Passwords do not match";
+      }
+    }
+
+    passwordInput.addEventListener("input", updateMatchIndicator);
+    confirmPasswordInput.addEventListener("input", updateMatchIndicator);
+
+    function ensureTurnstileRendered(attempt = 0) {
       if (!isSignUp) return;
       if (turnstileWidgetId !== null) return;
       if (window.turnstile && typeof window.turnstile.render === "function") {
+        if (turnstileRetryTimer) {
+          clearTimeout(turnstileRetryTimer);
+          turnstileRetryTimer = null;
+        }
         turnstileWidgetId = window.turnstile.render("#turnstileBox", {
           sitekey: TURNSTILE_SITE_KEY,
           theme: "dark",
@@ -515,6 +564,8 @@
           "expired-callback": () => { turnstileToken = ""; },
           "error-callback": () => { turnstileToken = ""; },
         });
+      } else if (attempt < 30) {
+        turnstileRetryTimer = setTimeout(() => ensureTurnstileRendered(attempt + 1), 250);
       }
     }
 
@@ -534,11 +585,18 @@
       } else {
         approveSection.classList.add("hidden");
         authSection.classList.remove("hidden");
+        const hasTvCode = normalizeCode(codeInput.value).length === 6;
         confirmPasswordInput.classList.toggle("hidden", !isSignUp);
         inviteCodeInput.classList.toggle("hidden", !isSignUp);
+        inviteBanner.classList.toggle("hidden", !(isSignUp && invitePrefilled));
         turnstileBox.classList.toggle("hidden", !isSignUp);
         forgotRow.classList.toggle("hidden", isSignUp);
-        authSubmitBtn.textContent = isSignUp ? "Create Account & Approve TV" : "Sign In & Approve TV";
+        updateMatchIndicator();
+        if (isSignUp) {
+          authSubmitBtn.textContent = hasTvCode ? "Create Account & Approve TV" : "Create Account";
+        } else {
+          authSubmitBtn.textContent = hasTvCode ? "Sign In & Approve TV" : "Sign In";
+        }
         toggleModeBtn.textContent = isSignUp ? "Already have an account? Sign in" : "Need an account? Create one";
         passwordInput.autocomplete = isSignUp ? "new-password" : "current-password";
         passwordInput.placeholder = isSignUp ? "Password (8+ characters)" : "Password";
@@ -551,6 +609,7 @@
     toggleModeBtn.addEventListener("click", () => {
       isSignUp = !isSignUp;
       confirmPasswordInput.value = "";
+      updateMatchIndicator();
       clearStatus();
       renderUI();
     });
@@ -569,7 +628,7 @@
           method: "POST",
           body: JSON.stringify({ email }),
         });
-        showStatus(`If an account exists for ${email}, a password reset link has been sent.`, "ok");
+        showStatus(`If an account exists for ${email}, a one-time password reset link (expires in 1 hour) has been sent.`, "ok");
       } finally {
         forgotBtn.disabled = false;
       }
@@ -716,10 +775,22 @@
       if (codeInput.value.length === 6 && session) refreshDeviceInfo();
     });
 
-    // Initialize from URL query (?code=XXXXXX)
+    // Initialize from URL query (?code=XXXXXX for TV link, ?invite=NUVIO-...&mode=signup for sign-up)
     const params = new URLSearchParams(window.location.search);
     const initialCode = normalizeCode(params.get("code") || params.get("user_code") || "");
     if (initialCode) codeInput.value = initialCode;
+
+    const initialInvite = (params.get("invite") || params.get("invite_code") || "").trim().toUpperCase();
+    const initialMode = (params.get("mode") || "").trim().toLowerCase();
+    if (initialInvite) {
+      inviteCodeInput.value = initialInvite;
+      invitePrefilled = true;
+      isSignUp = true;
+      inviteBanner.textContent = `Invite code ${initialInvite} applied! Enter your email and choose a password to create your account.`;
+    } else if (initialMode === "signup") {
+      isSignUp = true;
+    }
+
     updateDeepLink();
     (async () => {
       if (session) await ensureValidSession();

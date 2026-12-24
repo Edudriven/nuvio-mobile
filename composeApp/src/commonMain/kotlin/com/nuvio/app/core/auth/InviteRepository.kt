@@ -41,6 +41,8 @@ private data class CreateInviteResponse(val invite: InviteCodeItem? = null)
 private data class ErrorResponse(val error: String? = null)
 
 object InviteRepository {
+    const val INVITE_SITE_URL = "https://nuvio-link.pages.dev"
+
     private val log = Logger.withTag("InviteRepository")
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -52,6 +54,40 @@ object InviteRepository {
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    fun buildInviteSignupUrl(code: String): String {
+        val cleaned = code.trim().uppercase()
+        val encoded = encodeQueryValue(cleaned)
+        return "$INVITE_SITE_URL/?invite=$encoded&mode=signup"
+    }
+
+    fun buildInviteShareMessage(code: String): String {
+        val cleaned = code.trim().uppercase()
+        val url = buildInviteSignupUrl(cleaned)
+        return buildString {
+            append("You're invited to Nuvio!\n\n")
+            append("Use this invite code to create your account on the website or in the Nuvio Mobile app:\n")
+            append("Invite Code: ").append(cleaned).append("\n\n")
+            append("Sign up with the code pre-filled:\n")
+            append(url)
+        }
+    }
+
+    private fun encodeQueryValue(value: String): String = buildString(value.length) {
+        for (byte in value.encodeToByteArray()) {
+            val ch = byte.toInt() and 0xFF
+            val isUnreserved = ch in 'A'.code..'Z'.code ||
+                ch in 'a'.code..'z'.code ||
+                ch in '0'.code..'9'.code ||
+                ch == '-'.code || ch == '_'.code || ch == '.'.code || ch == '~'.code
+            if (isUnreserved) {
+                append(ch.toChar())
+            } else {
+                append('%')
+                append(ch.toString(16).uppercase().padStart(2, '0'))
+            }
+        }
+    }
 
     suspend fun refreshAdminStatus(): Boolean {
         val auth = AuthRepository.state.value as? AuthState.Authenticated

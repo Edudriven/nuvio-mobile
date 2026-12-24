@@ -115,6 +115,18 @@
     .status.show { display: block; }
     .status.error { background: var(--danger-bg); color: var(--danger-text); }
     .status.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .match-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      margin-top: -5px;
+      padding-left: 2px;
+    }
+    .match-indicator.match { color: #86efac; }
+    .match-indicator.mismatch { color: #fca5a5; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -124,11 +136,12 @@
     </header>
     <p class="subtitle">Choose a new password for your Nuvio account.</p>
     <p class="subtitle" style="margin-top:-12px;color:#fbbf24;font-size:12.5px;">
-      This is a one-time link — do not close or refresh this page until you update your password.
+      This is a one-time link that expires in 1 hour — do not close or refresh this page until you update your password.
     </p>
     <div class="stack">
       <input id="newPassword" type="password" autocomplete="new-password" placeholder="New password (8+ characters)" />
       <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Confirm new password" />
+      <div id="matchIndicator" class="match-indicator hidden" aria-live="polite"></div>
       <button id="submitBtn" class="btn btn-primary" type="button">Update Password</button>
     </div>
     <div id="statusBox" class="status" role="status" aria-live="polite"></div>
@@ -148,6 +161,27 @@
     const submitBtn = document.getElementById("submitBtn");
     const newPassword = document.getElementById("newPassword");
     const confirmPassword = document.getElementById("confirmPassword");
+    const matchIndicator = document.getElementById("matchIndicator");
+
+    function updateMatchIndicator() {
+      const p1 = newPassword.value;
+      const p2 = confirmPassword.value;
+      if (!p2) {
+        matchIndicator.className = "match-indicator hidden";
+        matchIndicator.textContent = "";
+        return;
+      }
+      if (p1 === p2) {
+        matchIndicator.className = "match-indicator match";
+        matchIndicator.textContent = "✓ Passwords match";
+      } else {
+        matchIndicator.className = "match-indicator mismatch";
+        matchIndicator.textContent = "✕ Passwords do not match";
+      }
+    }
+
+    newPassword.addEventListener("input", updateMatchIndicator);
+    confirmPassword.addEventListener("input", updateMatchIndicator);
 
     function showStatus(msg, kind) {
       statusBox.textContent = msg;
