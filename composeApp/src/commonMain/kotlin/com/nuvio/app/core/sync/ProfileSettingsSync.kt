@@ -233,6 +233,7 @@ object ProfileSettingsSync {
             putSyncOriginClientId()
         }
         SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        RealtimeSyncCoordinator.notifyPushed(RealtimeSyncScope.PROFILE_SETTINGS, profileId)
         log.d { "pushToRemoteLocked(profileId=$profileId) — success" }
     }
 

@@ -121,6 +121,10 @@ object CollectionSyncService {
                 putSyncOriginClientId()
             }
             SupabaseProvider.client.postgrest.rpc("sync_push_collections", params)
+            com.nuvio.app.core.sync.RealtimeSyncCoordinator.notifyPushed(
+                com.nuvio.app.core.sync.RealtimeSyncScope.COLLECTIONS,
+                profileId,
+            )
             log.d { "pushToRemote — success" }
         }.onFailure { e ->
             log.e(e) { "pushToRemote — FAILED" }

@@ -117,6 +117,7 @@ internal fun AppGate(
         if (!ownsAppRuntime) return@LaunchedEffect
         NetworkStatusRepository.ensureStarted()
         MemberAccessRepository.ensureStarted()
+        com.nuvio.app.core.sync.RealtimeSyncCoordinator.ensureStarted()
         ProfileRepository.loadCachedProfiles()
         AvatarRepository.fetchAvatars()
     }

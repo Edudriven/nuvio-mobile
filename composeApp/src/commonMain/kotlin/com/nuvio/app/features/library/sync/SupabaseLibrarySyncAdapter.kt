@@ -79,6 +79,10 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
             }
             SupabaseProvider.client.postgrest.rpc("sync_push_library_items", params)
         }
+        com.nuvio.app.core.sync.RealtimeSyncCoordinator.notifyPushed(
+            com.nuvio.app.core.sync.RealtimeSyncScope.LIBRARY,
+            profileId,
+        )
     }
 
     override suspend fun deleteItems(
@@ -93,6 +97,10 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
             }
             SupabaseProvider.client.postgrest.rpc("sync_delete_library_items", params)
         }
+        com.nuvio.app.core.sync.RealtimeSyncCoordinator.notifyPushed(
+            com.nuvio.app.core.sync.RealtimeSyncScope.LIBRARY,
+            profileId,
+        )
     }
 }
 
