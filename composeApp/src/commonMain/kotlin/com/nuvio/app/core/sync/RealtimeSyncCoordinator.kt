@@ -28,6 +28,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -83,14 +84,16 @@ internal object RealtimeSyncCoordinator {
         var currentVisibility = AppVisibility.Foreground
 
         scope.launch {
-            visibilityFlow.collect { visibility ->
-                currentVisibility = visibility
-                val auth = AuthRepository.state.value
-                val userId = (auth as? AuthState.Authenticated)
-                    ?.takeIf { !it.isAnonymous }
-                    ?.userId
-                updateSubscription(userId = userId, isForeground = visibility == AppVisibility.Foreground)
-            }
+            visibilityFlow
+                .flowOn(Dispatchers.Main.immediate)
+                .collect { visibility ->
+                    currentVisibility = visibility
+                    val auth = AuthRepository.state.value
+                    val userId = (auth as? AuthState.Authenticated)
+                        ?.takeIf { !it.isAnonymous }
+                        ?.userId
+                    updateSubscription(userId = userId, isForeground = visibility == AppVisibility.Foreground)
+                }
         }
 
         scope.launch {

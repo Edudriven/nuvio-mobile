@@ -340,12 +340,13 @@ object AddonRepository {
                 AddonManifestParser.parse(manifestUrl = addon.manifestUrl, payload = payload)
             }
             result.onSuccess { newManifest ->
-                val changed = previousManifest == null ||
+                val wasPreviouslyLoaded = previousManifest != null
+                val hasChanges = previousManifest == null ||
                     previousManifest.version != newManifest.version ||
                     previousManifest.name != newManifest.name ||
                     previousManifest.resources != newManifest.resources ||
                     previousManifest.catalogs != newManifest.catalogs
-                if (changed) {
+                if (hasChanges) {
                     _uiState.update { current ->
                         current.copy(
                             addons = current.addons.map { a ->
@@ -357,8 +358,10 @@ object AddonRepository {
                             },
                         )
                     }
-                    updatedNames.add(newManifest.name)
-                    log.i { "refreshInstalledAddons() — updated: ${newManifest.name}" }
+                    if (wasPreviouslyLoaded) {
+                        updatedNames.add(newManifest.name)
+                        log.i { "refreshInstalledAddons() — updated: ${newManifest.name}" }
+                    }
                 }
             }.onFailure { error ->
                 log.w(error) { "refreshInstalledAddons() — failed to refresh ${addon.manifestUrl}" }
