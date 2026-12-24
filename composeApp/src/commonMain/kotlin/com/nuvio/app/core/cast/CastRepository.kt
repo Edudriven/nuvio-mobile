@@ -4,6 +4,8 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.createApiHttpClient
+import com.nuvio.app.core.sync.AppForegroundMonitor
+import com.nuvio.app.core.sync.AppVisibility
 import com.nuvio.app.features.profiles.ProfileRepository
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -40,6 +42,7 @@ object CastRepository {
 
     private var started = false
     private var statusPollJob: Job? = null
+    private var notificationDismissedByUser = false
 
     val availableDevices: StateFlow<List<CastDevice>> = combine(
         CastDiscoveryPlatform.discoveredDevices,
@@ -78,6 +81,46 @@ object CastRepository {
                 }
             }
         }
+        scope.launch {
+            combine(_connectedDevice, _playbackStatus) { device, status ->
+                device to status
+            }.collect { (device, status) ->
+                if (device != null && status?.isActive == true && !notificationDismissedByUser) {
+                    CastMediaNotificationPlatform.update(
+                        deviceName = device.name,
+                        status = status,
+                        onPlay = { scope.launch { play() } },
+                        onPause = { scope.launch { pause() } },
+                        onSeekTo = { pos -> scope.launch { seekTo(pos) } },
+                        onSeekBy = { delta -> scope.launch { seekBy(delta) } },
+                        onUserDismissed = { notificationDismissedByUser = true },
+                    )
+                } else {
+                    CastMediaNotificationPlatform.clear()
+                }
+            }
+        }
+        scope.launch {
+            AppForegroundMonitor.events().collect { visibility ->
+                if (visibility == AppVisibility.Foreground) {
+                    notificationDismissedByUser = false
+                    refreshDeviceStatuses()
+                    val device = _connectedDevice.value
+                    val status = _playbackStatus.value
+                    if (device != null && status?.isActive == true) {
+                        CastMediaNotificationPlatform.update(
+                            deviceName = device.name,
+                            status = status,
+                            onPlay = { scope.launch { play() } },
+                            onPause = { scope.launch { pause() } },
+                            onSeekTo = { pos -> scope.launch { seekTo(pos) } },
+                            onSeekBy = { delta -> scope.launch { seekBy(delta) } },
+                            onUserDismissed = { notificationDismissedByUser = true },
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun clearError() {
@@ -108,6 +151,7 @@ object CastRepository {
                 throw IllegalStateException("TV rejected cast (${response.status.value})")
             }
             _connectedDevice.value = device
+            notificationDismissedByUser = false
             _playbackStatus.value = CastPlaybackStatus(
                 deviceName = device.name,
                 isActive = true,
@@ -159,6 +203,7 @@ object CastRepository {
         return runCatching {
             val status = fetchStatus(device, accountHash)
             _connectedDevice.value = device
+            notificationDismissedByUser = false
             _playbackStatus.value = status
             startStatusPolling(device, accountHash)
             status
@@ -168,8 +213,10 @@ object CastRepository {
     fun disconnect() {
         statusPollJob?.cancel()
         statusPollJob = null
+        notificationDismissedByUser = false
         _connectedDevice.value = null
         _playbackStatus.value = null
+        CastMediaNotificationPlatform.clear()
     }
 
     suspend fun togglePlayPause() = sendControl(CastControlRequest(action = "toggle"))

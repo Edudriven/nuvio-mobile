@@ -23,6 +23,7 @@ internal actual object CastDiscoveryPlatform {
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
+        CastMediaNotificationPlatform.initialize(context.applicationContext)
     }
 
     actual fun startDiscovery() {

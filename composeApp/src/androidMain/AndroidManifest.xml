@@ -15,5 +15,8 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+        <receiver
+            android:name="com.nuvio.app.core.cast.CastMediaActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>
