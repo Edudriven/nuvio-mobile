@@ -31,9 +31,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SearchOff
+import com.nuvio.app.core.cast.CastPlayRequest
+import com.nuvio.app.core.cast.CastRepository
+import com.nuvio.app.features.cast.CastDevicePickerSheet
+import com.nuvio.app.features.cast.CastIconButton
+import com.nuvio.app.features.cast.showCastToast
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -288,18 +294,32 @@ fun StreamsScreen(
             )
         }
 
+        var showCastPicker by remember { mutableStateOf(false) }
+        var pendingCastStream by remember { mutableStateOf<StreamItem?>(null) }
+
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
+                .fillMaxWidth()
                 .padding(LocalVerticalBarPadding.current)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                .padding(start = 12.dp, top = if (useNativeNavigation) 52.dp else 8.dp),
+                .padding(start = 12.dp, end = 12.dp, top = if (useNativeNavigation) 52.dp else 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             NuvioBackButton(
                 onClick = onBack,
                 modifier = Modifier
                     .size(40.dp),
+                containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.45f),
+                contentColor = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            CastIconButton(
+                onClick = {
+                    pendingCastStream = null
+                    showCastPicker = true
+                },
                 containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.45f),
                 contentColor = MaterialTheme.colorScheme.onBackground,
             )
@@ -310,6 +330,10 @@ fun StreamsScreen(
             stream = streamActionsTarget,
             externalPlayerEnabled = playerSettings.externalPlayerEnabled,
             onDismiss = { streamActionsTarget = null },
+            onPlayOnTv = { stream ->
+                pendingCastStream = stream
+                showCastPicker = true
+            },
             onCopyLink = { stream ->
                 val directUrl = stream.playableDirectUrl ?: stream.externalOpenUrl
                 if (!directUrl.isNullOrBlank()) {
@@ -405,6 +429,57 @@ fun StreamsScreen(
                 )
             },
         )
+
+        if (showCastPicker) {
+            CastDevicePickerSheet(
+                onDismiss = {
+                    showCastPicker = false
+                    pendingCastStream = null
+                },
+                onSelectDevice = { device ->
+                    val targetStream = pendingCastStream
+                    showCastPicker = false
+                    pendingCastStream = null
+                    downloadScope.launch {
+                        val directUrl = targetStream?.let { it.playableDirectUrl ?: it.externalOpenUrl }
+                        val request = CastPlayRequest(
+                            streamUrl = directUrl,
+                            title = title,
+                            streamName = targetStream?.name ?: targetStream?.title,
+                            headers = targetStream?.behaviorHints?.proxyHeaders?.request,
+                            contentId = parentMetaId,
+                            contentType = parentMetaType,
+                            contentName = title,
+                            poster = poster,
+                            backdrop = background,
+                            logo = logo,
+                            videoId = videoId,
+                            season = seasonNumber,
+                            episode = episodeNumber,
+                            episodeTitle = episodeTitle,
+                            bingeGroup = targetStream?.behaviorHints?.bingeGroup,
+                            filename = targetStream?.behaviorHints?.filename,
+                            videoSize = targetStream?.behaviorHints?.videoSize,
+                            addonName = targetStream?.addonName,
+                            addonLogo = targetStream?.addonLogo,
+                            streamDescription = targetStream?.description ?: targetStream?.streamSubtitle,
+                            infoHash = targetStream?.infoHash,
+                            fileIdx = targetStream?.fileIdx,
+                            sources = targetStream?.sources?.takeIf { it.isNotEmpty() },
+                            positionMs = effectiveResumePositionMs ?: 0L,
+                        )
+                        val result = CastRepository.playOnTv(device = device, request = request)
+                        showCastToast(
+                            if (result.isSuccess) {
+                                "Playing on ${device.name}"
+                            } else {
+                                result.exceptionOrNull()?.message ?: "Failed to cast to TV"
+                            },
+                        )
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -976,6 +1051,7 @@ private fun StreamActionsSheet(
     stream: StreamItem?,
     externalPlayerEnabled: Boolean,
     onDismiss: () -> Unit,
+    onPlayOnTv: (StreamItem) -> Unit,
     onCopyLink: (StreamItem) -> Unit,
     onDownload: (StreamItem) -> Unit,
     onOpen: (StreamItem, openExternally: Boolean) -> Unit,
@@ -1026,6 +1102,18 @@ private fun StreamActionsSheet(
             }
 
             NuvioBottomSheetDivider()
+            if (CastRepository.availableDevices.value.isNotEmpty()) {
+                NuvioBottomSheetActionRow(
+                    icon = Icons.Rounded.Cast,
+                    title = "Play on TV",
+                    onClick = {
+                        onPlayOnTv(stream)
+                        coroutineScope.launch {
+                            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+                        }
+                    },
+                )
+            }
             NuvioBottomSheetActionRow(
                 icon = Icons.Rounded.ContentCopy,
                 title = stringResource(Res.string.streams_copy_link),

@@ -43,6 +43,13 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.runtime.rememberCoroutineScope
+import com.nuvio.app.core.cast.CastPlayRequest
+import com.nuvio.app.core.cast.CastRepository
+import com.nuvio.app.features.cast.CastDevicePickerSheet
+import com.nuvio.app.features.cast.CastIconButton
+import com.nuvio.app.features.cast.showCastToast
+import kotlinx.coroutines.launch
 
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1993,18 +2000,64 @@ private fun DetailHeaderOverlay(
         label = "detail_floating_header_progress",
     )
 
+    var showCastPicker by remember { mutableStateOf(false) }
+    val castScope = rememberCoroutineScope()
+
     if (headerProgress <= 0.05f) {
-        NuvioBackButton(
-            onClick = onBack,
+        Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .padding(LocalVerticalBarPadding.current)
                 .padding(
                     start = 12.dp,
+                    end = 12.dp,
                     top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
                 )
                 .zIndex(2f),
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NuvioBackButton(
+                onClick = onBack,
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            CastIconButton(
+                onClick = { showCastPicker = true },
+                containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.45f),
+                contentColor = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+    }
+
+    if (showCastPicker) {
+        CastDevicePickerSheet(
+            onDismiss = { showCastPicker = false },
+            onSelectDevice = { device ->
+                showCastPicker = false
+                castScope.launch {
+                    val result = CastRepository.playOnTv(
+                        device = device,
+                        request = CastPlayRequest(
+                            title = meta.name,
+                            year = meta.releaseInfo,
+                            contentId = meta.id,
+                            contentType = meta.type,
+                            contentName = meta.name,
+                            poster = meta.poster,
+                            backdrop = meta.background,
+                            logo = meta.logo,
+                        ),
+                    )
+                    showCastToast(
+                        if (result.isSuccess) {
+                            "Opened on ${device.name}"
+                        } else {
+                            result.exceptionOrNull()?.message ?: "Failed to cast to TV"
+                        },
+                    )
+                }
+            },
         )
     }
 
