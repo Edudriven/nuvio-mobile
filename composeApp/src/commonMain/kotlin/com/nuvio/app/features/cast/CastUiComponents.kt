@@ -40,6 +40,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,8 +110,9 @@ internal fun CastDevicePickerSheet(
     val status by CastRepository.playbackStatus.collectAsStateWithLifecycle()
     val isSending by CastRepository.isSending.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    NuvioModalBottomSheet(onDismissRequest = onDismiss) {
+    NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -225,8 +227,9 @@ internal fun CastRemoteSheet(
     val scope = rememberCoroutineScope()
     val currentStatus = status ?: return
     val device = connected ?: return
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    NuvioModalBottomSheet(onDismissRequest = onDismiss) {
+    NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
