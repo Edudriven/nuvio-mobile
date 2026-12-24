@@ -559,12 +559,10 @@
       }
       forgotBtn.disabled = true;
       try {
-        await apiFetch("/auth/v1/recover", {
+        const redirectTo = encodeURIComponent("https://nuvio-link.pages.dev/reset-password");
+        await apiFetch(`/auth/v1/recover?redirect_to=${redirectTo}`, {
           method: "POST",
-          body: JSON.stringify({
-            email,
-            redirect_to: "https://nuvio-link.pages.dev/reset-password",
-          }),
+          body: JSON.stringify({ email }),
         });
         showStatus(`If an account exists for ${email}, a password reset link has been sent.`, "ok");
       } finally {
