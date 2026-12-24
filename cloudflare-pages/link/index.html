@@ -333,8 +333,10 @@
   </main>
 
   <script>
-    if ((window.location.hash || "").includes("type=recovery")) {
-      window.location.replace("/reset-password/" + window.location.search + window.location.hash);
+    const _h = window.location.hash || "";
+    const _s = window.location.search || "";
+    if (_h.includes("type=recovery") || _s.includes("type=recovery") || _h.includes("otp_expired") || _h.includes("error_code=")) {
+      window.location.replace("/reset-password/" + _s + _h);
     }
     const SUPABASE_URL = "https://iuyyetmdceyqfnqryzge.supabase.co";
     const SUPABASE_KEY = "sb_publishable_FeQ4Fg3Ef1ZGXhCC_PS6Dw_6mBO3z1z";
