@@ -7,6 +7,7 @@
   <title>Link TV — Nuvio</title>
   <link rel="icon" type="image/png" href="/app_logo_mark.png" />
   <link rel="apple-touch-icon" href="/app_logo_mark.png" />
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <style>
     :root {
       color-scheme: dark;
@@ -282,8 +283,30 @@
         id="passwordInput"
         type="password"
         autocomplete="current-password"
-        placeholder="Password (6+ chars for new account)"
+        placeholder="Password"
       />
+      <input
+        id="confirmPasswordInput"
+        class="hidden"
+        type="password"
+        autocomplete="new-password"
+        placeholder="Confirm password"
+      />
+      <input
+        id="inviteCodeInput"
+        class="hidden"
+        type="text"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        placeholder="Invite code (e.g. NUVIO-...)"
+      />
+      <div id="turnstileBox" class="hidden" style="display:flex;justify-content:center;"></div>
+      <div id="forgotRow" style="display:flex;justify-content:flex-end;">
+        <button id="forgotBtn" class="btn-link" type="button" style="border:0;cursor:pointer;padding:0;font-size:12.5px;">
+          Forgot password?
+        </button>
+      </div>
       <button id="authSubmitBtn" class="btn btn-primary" type="button">
         Sign In &amp; Approve TV
       </button>
@@ -312,6 +335,7 @@
   <script>
     const SUPABASE_URL = "https://iuyyetmdceyqfnqryzge.supabase.co";
     const SUPABASE_KEY = "sb_publishable_FeQ4Fg3Ef1ZGXhCC_PS6Dw_6mBO3z1z";
+    const TURNSTILE_SITE_KEY = "0x4AAAAAAG_5FhClSpG_WHTP";
     const SESSION_KEY = "nuvio_link_session_v1";
 
     const codeInput = document.getElementById("codeInput");
@@ -320,6 +344,11 @@
     const approveSection = document.getElementById("approveSection");
     const emailInput = document.getElementById("emailInput");
     const passwordInput = document.getElementById("passwordInput");
+    const confirmPasswordInput = document.getElementById("confirmPasswordInput");
+    const inviteCodeInput = document.getElementById("inviteCodeInput");
+    const turnstileBox = document.getElementById("turnstileBox");
+    const forgotRow = document.getElementById("forgotRow");
+    const forgotBtn = document.getElementById("forgotBtn");
     const authSubmitBtn = document.getElementById("authSubmitBtn");
     const toggleModeBtn = document.getElementById("toggleModeBtn");
     const userEmail = document.getElementById("userEmail");
@@ -330,6 +359,8 @@
 
     let isSignUp = false;
     let session = loadSession();
+    let turnstileWidgetId = null;
+    let turnstileToken = "";
 
     function normalizeCode(raw) {
       return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
@@ -468,6 +499,27 @@
       return false;
     }
 
+    function ensureTurnstileRendered() {
+      if (!isSignUp) return;
+      if (turnstileWidgetId !== null) return;
+      if (window.turnstile && typeof window.turnstile.render === "function") {
+        turnstileWidgetId = window.turnstile.render("#turnstileBox", {
+          sitekey: TURNSTILE_SITE_KEY,
+          theme: "dark",
+          callback: (token) => { turnstileToken = token || ""; },
+          "expired-callback": () => { turnstileToken = ""; },
+          "error-callback": () => { turnstileToken = ""; },
+        });
+      }
+    }
+
+    function resetTurnstile() {
+      turnstileToken = "";
+      if (turnstileWidgetId !== null && window.turnstile) {
+        try { window.turnstile.reset(turnstileWidgetId); } catch {}
+      }
+    }
+
     function renderUI() {
       if (session?.access_token) {
         authSection.classList.add("hidden");
@@ -477,30 +529,129 @@
       } else {
         approveSection.classList.add("hidden");
         authSection.classList.remove("hidden");
+        confirmPasswordInput.classList.toggle("hidden", !isSignUp);
+        inviteCodeInput.classList.toggle("hidden", !isSignUp);
+        turnstileBox.classList.toggle("hidden", !isSignUp);
+        forgotRow.classList.toggle("hidden", isSignUp);
         authSubmitBtn.textContent = isSignUp ? "Create Account & Approve TV" : "Sign In & Approve TV";
         toggleModeBtn.textContent = isSignUp ? "Already have an account? Sign in" : "Need an account? Create one";
         passwordInput.autocomplete = isSignUp ? "new-password" : "current-password";
+        passwordInput.placeholder = isSignUp ? "Password (8+ characters)" : "Password";
+        if (isSignUp) {
+          ensureTurnstileRendered();
+        }
       }
     }
 
     toggleModeBtn.addEventListener("click", () => {
       isSignUp = !isSignUp;
+      confirmPasswordInput.value = "";
       clearStatus();
       renderUI();
+    });
+
+    forgotBtn.addEventListener("click", async () => {
+      clearStatus();
+      const email = emailInput.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showStatus("Enter your email address above first, then tap Forgot password.", "error");
+        return;
+      }
+      forgotBtn.disabled = true;
+      try {
+        await apiFetch("/auth/v1/recover", {
+          method: "POST",
+          body: JSON.stringify({
+            email,
+            redirect_to: "https://nuvio-link.pages.dev/reset-password",
+          }),
+        });
+        showStatus(`If an account exists for ${email}, a password reset link has been sent.`, "ok");
+      } finally {
+        forgotBtn.disabled = false;
+      }
     });
 
     authSubmitBtn.addEventListener("click", async () => {
       clearStatus();
       const email = emailInput.value.trim();
       const password = passwordInput.value;
-      if (!email || password.length < (isSignUp ? 6 : 1)) {
-        showStatus(isSignUp ? "Enter your email and a password (at least 6 characters)." : "Enter your email and password.", "error");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showStatus("Please enter a valid email address.", "error");
+        return;
+      }
+      if (isSignUp) {
+        if (password.length < 8) {
+          showStatus("Password must be at least 8 characters.", "error");
+          return;
+        }
+        if (password !== confirmPasswordInput.value) {
+          showStatus("Passwords do not match.", "error");
+          return;
+        }
+        const inviteCode = inviteCodeInput.value.trim().toUpperCase();
+        if (!inviteCode) {
+          showStatus("Invite code is required.", "error");
+          return;
+        }
+        if (!turnstileToken) {
+          showStatus("Please complete the human verification check.", "error");
+          return;
+        }
+        authSubmitBtn.disabled = true;
+        try {
+          const signUpRes = await apiFetch("/functions/v1/signup-with-invite", {
+            method: "POST",
+            body: JSON.stringify({
+              email,
+              password,
+              inviteCode,
+              clientType: "web",
+              turnstileToken,
+            }),
+          });
+          if (!signUpRes.ok) {
+            resetTurnstile();
+            const msg = signUpRes.data?.error || "Sign up failed.";
+            showStatus(msg, "error");
+            return;
+          }
+          const signInRes = await apiFetch("/auth/v1/token?grant_type=password", {
+            method: "POST",
+            body: JSON.stringify({ email, password }),
+          });
+          if (!signInRes.ok || !signInRes.data?.access_token) {
+            showStatus("Account created! You can now sign in.", "ok");
+            isSignUp = false;
+            renderUI();
+            return;
+          }
+          const newSession = {
+            access_token: signInRes.data.access_token,
+            refresh_token: signInRes.data.refresh_token,
+            expires_at: Math.floor(Date.now() / 1000) + (signInRes.data.expires_in || 3600),
+            user: signInRes.data.user || { email },
+          };
+          saveSession(newSession);
+          renderUI();
+          if (normalizeCode(codeInput.value).length === 6) {
+            await approveCode(newSession);
+          } else {
+            showStatus("Account created and signed in!", "ok");
+          }
+        } finally {
+          authSubmitBtn.disabled = false;
+        }
+        return;
+      }
+
+      if (!password) {
+        showStatus("Enter your email and password.", "error");
         return;
       }
       authSubmitBtn.disabled = true;
       try {
-        const endpoint = isSignUp ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
-        const res = await apiFetch(endpoint, {
+        const res = await apiFetch("/auth/v1/token?grant_type=password", {
           method: "POST",
           body: JSON.stringify({ email, password }),
         });
@@ -514,7 +665,7 @@
         const expiresIn = res.data?.expires_in || res.data?.session?.expires_in || 3600;
         const user = res.data?.user || res.data?.session?.user || { email };
         if (!token) {
-          showStatus("Account created! Please check your email to confirm, then sign in.", "ok");
+          showStatus("Please check your email to confirm, then sign in.", "ok");
           return;
         }
         const newSession = {
