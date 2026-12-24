@@ -123,6 +123,9 @@
       <img class="brand-wordmark" src="/app_logo_wordmark.png" alt="Nuvio" />
     </header>
     <p class="subtitle">Choose a new password for your Nuvio account.</p>
+    <p class="subtitle" style="margin-top:-12px;color:#fbbf24;font-size:12.5px;">
+      This is a one-time link — do not close or refresh this page until you update your password.
+    </p>
     <div class="stack">
       <input id="newPassword" type="password" autocomplete="new-password" placeholder="New password (8+ characters)" />
       <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Confirm new password" />
@@ -140,6 +143,7 @@
     const tokenHash = searchParams.get("token_hash") || "";
     const recoveryType = searchParams.get("type") || hashParams.get("type") || "";
     const hashError = hashParams.get("error_description") || searchParams.get("error_description") || "";
+    const errorCode = hashParams.get("error_code") || searchParams.get("error_code") || "";
     const statusBox = document.getElementById("statusBox");
     const submitBtn = document.getElementById("submitBtn");
     const newPassword = document.getElementById("newPassword");
@@ -150,11 +154,14 @@
       statusBox.className = "status show " + (kind === "ok" ? "ok" : "error");
     }
 
-    if (hashError) {
-      showStatus(hashError, "error");
+    if (hashError || errorCode) {
+      const friendly = errorCode === "otp_expired"
+        ? "This one-time reset link has already been used or has expired. Please request a new password reset link."
+        : hashError;
+      showStatus(friendly, "error");
       submitBtn.disabled = true;
     } else if (!accessToken && !(tokenHash && recoveryType === "recovery")) {
-      showStatus("Invalid or expired password reset link. Please request a new one.", "error");
+      showStatus("Invalid or expired one-time password reset link. Please request a new one.", "error");
       submitBtn.disabled = true;
     }
 
