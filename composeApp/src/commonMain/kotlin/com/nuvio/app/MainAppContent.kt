@@ -42,7 +42,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.nuvio.app.features.cast.CastMiniRemoteBar
+import com.nuvio.app.features.cast.CastRemoteSheet
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -2218,6 +2221,22 @@ internal fun MainAppContent(
                     .align(Alignment.BottomCenter)
                     .zIndex(15f),
             )
+
+            var showCastRemoteSheet by remember { mutableStateOf(false) }
+
+            CastMiniRemoteBar(
+                onOpenRemote = { showCastRemoteSheet = true },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 84.dp)
+                    .zIndex(14f),
+            )
+
+            if (showCastRemoteSheet) {
+                CastRemoteSheet(
+                    onDismiss = { showCastRemoteSheet = false },
+                )
+            }
 
             NuvioToastHost(
                 modifier = Modifier

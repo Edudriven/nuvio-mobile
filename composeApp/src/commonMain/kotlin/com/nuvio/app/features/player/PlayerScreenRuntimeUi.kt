@@ -21,6 +21,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.nuvio.app.core.cast.CastPlayRequest
+import com.nuvio.app.core.cast.CastRepository
+import com.nuvio.app.features.cast.CastDevicePickerSheet
+import com.nuvio.app.features.cast.CastRemoteSheet
+import com.nuvio.app.features.cast.showCastToast
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -392,6 +399,10 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     val isInPip = rememberIsInPictureInPicture()
     val partyState by PartyRepository.state.collectAsStateWithLifecycle()
     val partyActive = partyState.party != null
+    val castDevices by CastRepository.availableDevices.collectAsStateWithLifecycle()
+    var showCastPicker by remember { mutableStateOf(false) }
+    var showCastRemote by remember { mutableStateOf(false) }
+    val castScope = rememberCoroutineScope()
     val playerBadges = rememberPlayerBadges()
     LaunchedEffect(folded) {
         if (folded) {
@@ -436,6 +447,11 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onBack = {
                 flushWatchProgress()
                 args.onBack()
+            },
+            onCastClick = if (castDevices.isNotEmpty()) {
+                { showCastPicker = true }
+            } else {
+                null
             },
             onPartyClick = if (PartyRepository.available.collectAsStateWithLifecycle().value) {
                 { openPartyPanel() }
@@ -557,6 +573,62 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         FoldLockedControls(
             onUnlock = { unlockPlayerControls() },
             modifier = modifier,
+        )
+    }
+
+    if (showCastPicker) {
+        CastDevicePickerSheet(
+            onDismiss = { showCastPicker = false },
+            onSelectDevice = { device ->
+                showCastPicker = false
+                if (playbackSnapshot.isPlaying) {
+                    togglePlayback()
+                }
+                flushWatchProgress()
+                castScope.launch {
+                    val currentMeta = metaUiState.meta?.takeIf { it.id == parentMetaId }
+                    val request = CastPlayRequest(
+                        streamUrl = activeSourceUrl,
+                        title = title,
+                        streamName = activeStreamTitle.takeIf { it.isNotBlank() },
+                        year = currentMeta?.releaseInfo,
+                        headers = activeSourceHeaders.takeIf { it.isNotEmpty() },
+                        contentId = parentMetaId.takeIf { it.isNotBlank() },
+                        contentType = currentMeta?.type ?: if (isEpisode) "series" else "movie",
+                        contentName = title,
+                        poster = currentMeta?.poster,
+                        backdrop = currentMeta?.background,
+                        logo = currentMeta?.logo,
+                        videoId = activeVideoId,
+                        season = activeSeasonNumber,
+                        episode = activeEpisodeNumber,
+                        episodeTitle = activeEpisodeTitle,
+                        bingeGroup = activeStream?.behaviorHints?.bingeGroup,
+                        filename = activeStream?.behaviorHints?.filename,
+                        videoSize = activeStream?.behaviorHints?.videoSize,
+                        addonName = activeProviderName.takeIf { it.isNotBlank() },
+                        addonLogo = activeStream?.addonLogo,
+                        streamDescription = activeStream?.description,
+                        infoHash = activeStream?.infoHash,
+                        fileIdx = activeStream?.fileIdx,
+                        sources = activeStream?.sources?.takeIf { it.isNotEmpty() },
+                        positionMs = playbackSnapshot.positionMs.coerceAtLeast(0L),
+                    )
+                    val result = CastRepository.playOnTv(device = device, request = request)
+                    if (result.isSuccess) {
+                        showCastRemote = true
+                        showCastToast("Playing on ${device.name}")
+                    } else {
+                        showCastToast(result.exceptionOrNull()?.message ?: "Failed to cast to TV")
+                    }
+                }
+            },
+        )
+    }
+
+    if (showCastRemote) {
+        CastRemoteSheet(
+            onDismiss = { showCastRemote = false },
         )
     }
 }

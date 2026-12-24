@@ -118,6 +118,7 @@ internal fun AppGate(
         NetworkStatusRepository.ensureStarted()
         MemberAccessRepository.ensureStarted()
         com.nuvio.app.core.sync.RealtimeSyncCoordinator.ensureStarted()
+        com.nuvio.app.core.cast.CastRepository.ensureStarted()
         ProfileRepository.loadCachedProfiles()
         AvatarRepository.fetchAvatars()
     }
