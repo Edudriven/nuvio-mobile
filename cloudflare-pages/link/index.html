@@ -333,6 +333,9 @@
   </main>
 
   <script>
+    if ((window.location.hash || "").includes("type=recovery")) {
+      window.location.replace("/reset-password/" + window.location.search + window.location.hash);
+    }
     const SUPABASE_URL = "https://iuyyetmdceyqfnqryzge.supabase.co";
     const SUPABASE_KEY = "sb_publishable_FeQ4Fg3Ef1ZGXhCC_PS6Dw_6mBO3z1z";
     const TURNSTILE_SITE_KEY = "0x4AAAAAAG_5FhClSpG_WHTP";
