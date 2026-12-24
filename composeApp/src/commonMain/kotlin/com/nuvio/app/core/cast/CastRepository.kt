@@ -177,7 +177,7 @@ object CastRepository {
 
     suspend fun refreshDeviceStatuses() {
         val accountHash = currentAccountHash(AuthRepository.state.value) ?: return
-        val currentDevices = _availableDevices.value
+        val currentDevices = availableDevices.value
         if (currentDevices.isEmpty()) {
             _deviceStatuses.value = emptyMap()
             return
