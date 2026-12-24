@@ -95,7 +95,6 @@ internal object RealtimeSyncCoordinator {
 
         scope.launch {
             AuthRepository.state
-                .distinctUntilChanged()
                 .collectLatest { auth ->
                     val userId = (auth as? AuthState.Authenticated)
                         ?.takeIf { !it.isAnonymous }
