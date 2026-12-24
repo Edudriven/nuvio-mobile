@@ -61,6 +61,9 @@ object CastRepository {
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
+    private val _deviceStatuses = MutableStateFlow<Map<String, CastPlaybackStatus>>(emptyMap())
+    val deviceStatuses: StateFlow<Map<String, CastPlaybackStatus>> = _deviceStatuses.asStateFlow()
+
     fun ensureStarted() {
         if (started) return
         started = true
@@ -126,6 +129,28 @@ object CastRepository {
         }.also {
             _isSending.value = false
         }
+    }
+
+    suspend fun refreshDeviceStatuses() {
+        val accountHash = currentAccountHash(AuthRepository.state.value) ?: return
+        val currentDevices = _availableDevices.value
+        if (currentDevices.isEmpty()) {
+            _deviceStatuses.value = emptyMap()
+            return
+        }
+        val updated = mutableMapOf<String, CastPlaybackStatus>()
+        for (device in currentDevices) {
+            runCatching { fetchStatus(device, accountHash) }
+                .onSuccess { status ->
+                    updated[device.id] = status
+                    if (_connectedDevice.value == null && status.isActive) {
+                        _connectedDevice.value = device
+                        _playbackStatus.value = status
+                        startStatusPolling(device, accountHash)
+                    }
+                }
+        }
+        _deviceStatuses.value = updated
     }
 
     suspend fun connectToDevice(device: CastDevice): Result<CastPlaybackStatus> {

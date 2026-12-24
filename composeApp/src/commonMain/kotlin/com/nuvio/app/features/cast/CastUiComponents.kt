@@ -108,9 +108,14 @@ internal fun CastDevicePickerSheet(
     val devices by CastRepository.availableDevices.collectAsStateWithLifecycle()
     val connected by CastRepository.connectedDevice.collectAsStateWithLifecycle()
     val status by CastRepository.playbackStatus.collectAsStateWithLifecycle()
+    val deviceStatuses by CastRepository.deviceStatuses.collectAsStateWithLifecycle()
     val isSending by CastRepository.isSending.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(devices) {
+        CastRepository.refreshDeviceStatuses()
+    }
 
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -149,8 +154,18 @@ internal fun CastDevicePickerSheet(
             } else {
                 devices.forEach { device ->
                     val isThisConnected = connected?.id == device.id
+                    val deviceStatus = if (isThisConnected) status else deviceStatuses[device.id]
+                    val isDeviceActive = deviceStatus?.isActive == true
                     Surface(
-                        onClick = { onSelectDevice(device) },
+                        onClick = {
+                            if (isDeviceActive) {
+                                if (!isThisConnected) {
+                                    scope.launch { CastRepository.connectToDevice(device) }
+                                }
+                            } else {
+                                onSelectDevice(device)
+                            }
+                        },
                         shape = RoundedCornerShape(14.dp),
                         color = if (isThisConnected) {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
@@ -181,11 +196,24 @@ internal fun CastDevicePickerSheet(
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Medium,
                                 )
+                                val subtitleText = when {
+                                    isDeviceActive && deviceStatus?.title?.isNotBlank() == true ->
+                                        "Playing: ${deviceStatus.title}"
+                                    isThisConnected -> "Connected"
+                                    else -> "Same Wi-Fi • Tap to play"
+                                }
                                 Text(
-                                    text = if (isThisConnected) "Connected" else "Same Wi-Fi • Tap to play",
+                                    text = subtitleText,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
+                            }
+                            if (isDeviceActive) {
+                                TextButton(onClick = { onSelectDevice(device) }) {
+                                    Text("Play instead")
+                                }
                             }
                         }
                     }
@@ -482,12 +510,12 @@ internal fun CastMiniRemoteBar(
                     )
                 }
                 IconButton(
-                    onClick = { scope.launch { CastRepository.stop() } },
+                    onClick = { CastRepository.disconnect() },
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Stop",
+                        contentDescription = "Disconnect",
                     )
                 }
             }
