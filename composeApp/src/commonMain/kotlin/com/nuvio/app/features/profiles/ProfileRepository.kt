@@ -139,14 +139,31 @@ object ProfileRepository {
             val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profiles")
             val profiles = result.decodeList<NuvioProfile>().sortedBy { it.profileIndex }
             if (AuthRepository.state.value != authState) return null
+            val previousActive = _state.value.activeProfile
+            val nextActive = profiles.find { it.profileIndex == activeProfileIndex }
+                ?: profiles.firstOrNull()
             _state.value = _state.value.copy(
                 profiles = profiles,
                 isLoaded = true,
-                activeProfile = profiles.find { it.profileIndex == activeProfileIndex }
-                    ?: profiles.firstOrNull(),
+                activeProfile = nextActive,
             )
-            if (_state.value.activeProfile != null) {
-                activeProfileIndex = _state.value.activeProfile!!.profileIndex
+            if (nextActive != null) {
+                activeProfileIndex = nextActive.profileIndex
+                if (previousActive != null && previousActive.profileIndex == nextActive.profileIndex) {
+                    if (previousActive.usesPrimaryAddons != nextActive.usesPrimaryAddons) {
+                        AddonRepository.onProfileChanged(nextActive.profileIndex)
+                        AddonRepository.initialize()
+                        AddonRepository.pullFromServer(nextActive.profileIndex)
+                    }
+                    if (
+                        com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled &&
+                        previousActive.usesPrimaryPlugins != nextActive.usesPrimaryPlugins
+                    ) {
+                        PluginRepository.onProfileChanged(nextActive.profileIndex)
+                        PluginRepository.initialize()
+                        PluginRepository.pullFromServer(nextActive.profileIndex)
+                    }
+                }
             }
             persist()
             profiles
@@ -251,6 +268,7 @@ object ProfileRepository {
         avatarId: String? = null,
         avatarUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
+        usesPrimaryPlugins: Boolean = false,
     ): ProfileCreationResult = profileCreationMutex.withLock {
         val trimmedName = name.trim()
         if (trimmedName.isEmpty() || trimmedName.length > 24) {
@@ -289,6 +307,7 @@ object ProfileRepository {
             name = trimmedName,
             avatarColorHex = avatarColorHex,
             usesPrimaryAddons = usesPrimaryAddons,
+            usesPrimaryPlugins = usesPrimaryPlugins,
             avatarId = avatarId,
             avatarUrl = avatarUrl,
         )
@@ -309,6 +328,7 @@ object ProfileRepository {
         profileBackgroundId: String? = null,
         profileBackgroundUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
+        usesPrimaryPlugins: Boolean? = null,
     ) {
         val allPayloads = _state.value.profiles.map { profile ->
             if (profile.profileIndex == profileIndex) {
@@ -317,6 +337,7 @@ object ProfileRepository {
                     name = name,
                     avatarColorHex = avatarColorHex,
                     usesPrimaryAddons = usesPrimaryAddons,
+                    usesPrimaryPlugins = usesPrimaryPlugins ?: profile.usesPrimaryPlugins,
                     avatarId = avatarId,
                     avatarUrl = avatarUrl,
                     profileBackgroundId = profileBackgroundId,

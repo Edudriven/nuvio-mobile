@@ -55,6 +55,11 @@ private data class AddonPushItem(
 
 private const val ADDON_PUSH_DEBOUNCE_MS = 500L
 
+private val DEFAULT_BUILTIN_ADDON_URLS: List<String> = listOf(
+    "https://v3-cinemeta.strem.io/manifest.json",
+    "https://opensubtitles-v3.strem.io/manifest.json",
+)
+
 internal fun shouldPushAddonsToServer(authState: AuthState): Boolean =
     authState is AuthState.Authenticated && !authState.isAnonymous
 
@@ -77,10 +82,11 @@ object AddonRepository {
         currentProfileId = effectiveProfileId
         log.d { "initialize() — loading local addons for profile $currentProfileId" }
 
-        val storedUrls = dedupeManifestUrls(AddonStorage.loadInstalledAddonUrls(currentProfileId))
+        val rawStoredUrls = dedupeManifestUrls(AddonStorage.loadInstalledAddonUrls(currentProfileId))
+        val seededDefaults = rawStoredUrls.isEmpty()
+        val storedUrls = if (seededDefaults) DEFAULT_BUILTIN_ADDON_URLS else rawStoredUrls
         val enabledByUrl = loadLocalEnabledStates()
-        log.d { "initialize() — local addon count: ${storedUrls.size}" }
-        if (storedUrls.isEmpty()) return
+        log.d { "initialize() — local addon count: ${storedUrls.size} (seededDefaults=$seededDefaults)" }
 
         val existingByUrl = _uiState.value.addons.associateBy(ManagedAddon::manifestUrl)
         _uiState.value = AddonsUiState(
@@ -91,6 +97,9 @@ object AddonRepository {
                 )
             },
         )
+        if (seededDefaults) {
+            persist()
+        }
 
         storedUrls.forEach { manifestUrl ->
             val existing = existingByUrl[manifestUrl]
@@ -139,8 +148,9 @@ object AddonRepository {
                 }
             }
 
-            val urls = rowsByUrl.keys.toList()
-            log.i { "pullFromServer() — server returned ${rows.size} addons" }
+            val seededDefaults = rowsByUrl.isEmpty()
+            val urls = if (seededDefaults) DEFAULT_BUILTIN_ADDON_URLS else rowsByUrl.keys.toList()
+            log.i { "pullFromServer() — server returned ${rows.size} addons (seededDefaults=$seededDefaults)" }
             urls.forEachIndexed { i, u -> log.d { "  server[$i]: $u" } }
 
             val existingByUrl = _uiState.value.addons.associateBy(ManagedAddon::manifestUrl)
@@ -155,6 +165,9 @@ object AddonRepository {
                 },
             )
             persist()
+            if (seededDefaults && !isUsingPrimaryAddonsFromSecondaryProfile()) {
+                pushToServer()
+            }
             urls.forEach { url ->
                 val existing = existingByUrl[url]
                 val addon = _uiState.value.addons.firstOrNull { it.manifestUrl == url }

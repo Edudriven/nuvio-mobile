@@ -220,7 +220,24 @@ internal object RealtimeSyncCoordinator {
         val auth = AuthRepository.state.value
         if (auth !is AuthState.Authenticated || auth.isAnonymous) return
         val activeProfile = ProfileRepository.activeProfileId
-        if (profileId != null && profileId != activeProfile && syncScope != RealtimeSyncScope.PROFILES) {
+        val activeProfileModel = ProfileRepository.state.value.activeProfile
+        val mirrorsPrimaryAddons = syncScope == RealtimeSyncScope.ADDONS &&
+            profileId == 1 &&
+            activeProfileModel != null &&
+            activeProfileModel.profileIndex != 1 &&
+            activeProfileModel.usesPrimaryAddons
+        val mirrorsPrimaryPlugins = syncScope == RealtimeSyncScope.PLUGINS &&
+            profileId == 1 &&
+            activeProfileModel != null &&
+            activeProfileModel.profileIndex != 1 &&
+            activeProfileModel.usesPrimaryPlugins
+        if (
+            profileId != null &&
+            profileId != activeProfile &&
+            syncScope != RealtimeSyncScope.PROFILES &&
+            !mirrorsPrimaryAddons &&
+            !mirrorsPrimaryPlugins
+        ) {
             return
         }
         val targetProfileId = profileId ?: activeProfile

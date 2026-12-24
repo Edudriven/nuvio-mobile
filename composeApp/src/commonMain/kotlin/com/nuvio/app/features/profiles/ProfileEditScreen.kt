@@ -79,6 +79,7 @@ fun ProfileEditScreen(
     var selectedBackgroundId by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundId) }
     var selectedBackgroundUrl by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl) }
     var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
+    var usesPrimaryPlugins by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryPlugins ?: false) }
     var isSaving by remember { mutableStateOf(false) }
     var createError by remember { mutableStateOf<StringResource?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -132,8 +133,10 @@ fun ProfileEditScreen(
                 isNew = isNew,
                 profileIndex = currentProfile?.profileIndex,
                 usesPrimaryAddons = usesPrimaryAddons,
+                usesPrimaryPlugins = usesPrimaryPlugins,
                 onNameChange = { name = it },
                 onUsesPrimaryAddonsChange = { usesPrimaryAddons = it },
+                onUsesPrimaryPluginsChange = { usesPrimaryPlugins = it },
                 selectedAvatar = visibleAvatarItem,
                 customAvatarUrl = customAvatarUrl,
                 accentColor = previewAccent,
@@ -302,6 +305,7 @@ fun ProfileEditScreen(
                                     avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
                                     avatarUrl = customAvatarUrl,
                                     usesPrimaryAddons = usesPrimaryAddons,
+                                    usesPrimaryPlugins = usesPrimaryPlugins,
                                 )
                             } else {
                                 ProfileRepository.updateProfile(
@@ -313,6 +317,7 @@ fun ProfileEditScreen(
                                     profileBackgroundId = selectedBackgroundId,
                                     profileBackgroundUrl = selectedBackgroundUrl,
                                     usesPrimaryAddons = usesPrimaryAddons,
+                                    usesPrimaryPlugins = usesPrimaryPlugins,
                                 )
                                 ProfileCreationResult.Created
                             }
@@ -407,8 +412,10 @@ private fun ProfileIdentityCard(
     isNew: Boolean,
     profileIndex: Int?,
     usesPrimaryAddons: Boolean,
+    usesPrimaryPlugins: Boolean,
     onNameChange: (String) -> Unit,
     onUsesPrimaryAddonsChange: (Boolean) -> Unit,
+    onUsesPrimaryPluginsChange: (Boolean) -> Unit,
     selectedAvatar: AvatarCatalogItem?,
     customAvatarUrl: String?,
     accentColor: Color,
@@ -526,12 +533,22 @@ private fun ProfileIdentityCard(
                 placeholder = stringResource(Res.string.profile_name_placeholder),
             )
 
-            ProfileOptionRow(
-                title = stringResource(Res.string.profile_use_primary_addons),
-                description = stringResource(Res.string.profile_use_primary_addons_description),
-                checked = usesPrimaryAddons,
-                onCheckedChange = onUsesPrimaryAddonsChange,
-            )
+            if (isNew || (profileIndex != null && profileIndex != 1)) {
+                ProfileOptionRow(
+                    title = stringResource(Res.string.profile_use_primary_addons),
+                    description = stringResource(Res.string.profile_use_primary_addons_description),
+                    checked = usesPrimaryAddons,
+                    onCheckedChange = onUsesPrimaryAddonsChange,
+                )
+                if (com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled) {
+                    ProfileOptionRow(
+                        title = stringResource(Res.string.profile_use_primary_plugins),
+                        description = stringResource(Res.string.profile_use_primary_plugins_description),
+                        checked = usesPrimaryPlugins,
+                        onCheckedChange = onUsesPrimaryPluginsChange,
+                    )
+                }
+            }
         }
     }
 }

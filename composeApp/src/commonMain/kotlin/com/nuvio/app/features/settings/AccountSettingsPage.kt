@@ -68,7 +68,6 @@ import com.nuvio.app.core.auth.InviteCodeItem
 import com.nuvio.app.core.auth.InviteRepository
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
-import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.NuvioToastController
@@ -254,6 +253,26 @@ private fun AccountSettingsBody(
             }
         }
 
+        // Sign Out (subtle red, placed before Invite Codes)
+        OutlinedButton(
+            onClick = { showSignOutConfirm = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = tokens.shapes.button,
+            border = BorderStroke(1.dp, tokens.colors.danger.copy(alpha = 0.28f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = tokens.colors.danger.copy(alpha = 0.08f),
+                contentColor = tokens.colors.danger,
+            ),
+        ) {
+            Text(
+                text = stringResource(Res.string.settings_account_sign_out),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+
         // Dedicated Invite Codes Section (Admin)
         if (isFullAccount && isAdmin) {
             InviteCodesSection(
@@ -299,20 +318,6 @@ private fun AccountSettingsBody(
                         }
                     }
                 },
-            )
-        }
-
-        // Session Actions
-        NuvioSurfaceCard {
-            AccountSectionHeader(
-                icon = Icons.Rounded.Person,
-                title = "Session",
-                subtitle = "Sign out of this device.",
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            NuvioPrimaryButton(
-                text = stringResource(Res.string.settings_account_sign_out),
-                onClick = { showSignOutConfirm = true },
             )
         }
 
@@ -759,12 +764,17 @@ private fun InviteCodesSection(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        Button(
+        OutlinedButton(
             onClick = onGenerateClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .height(44.dp),
             shape = tokens.shapes.button,
+            border = BorderStroke(1.dp, tokens.colors.borderDefault),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = tokens.colors.surfaceElevated,
+                contentColor = tokens.colors.textPrimary,
+            ),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Add,
@@ -772,7 +782,11 @@ private fun InviteCodesSection(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Generate Invite Code")
+            Text(
+                text = "Generate Invite Code",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
         }
 
         errorMessage?.let { err ->
@@ -901,27 +915,29 @@ private fun InviteCodeRowCard(
                         modifier = Modifier.size(19.dp),
                     )
                 }
-                IconButton(
-                    onClick = onCopy,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
-                        contentDescription = "Copy invite code",
-                        tint = tokens.colors.textSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onShare,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = "Share invite code",
-                        tint = tokens.colors.textSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
+                if (!item.revoked) {
+                    IconButton(
+                        onClick = onCopy,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = "Copy invite code",
+                            tint = tokens.colors.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = onShare,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Share invite code",
+                            tint = tokens.colors.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
             if (isActive) {

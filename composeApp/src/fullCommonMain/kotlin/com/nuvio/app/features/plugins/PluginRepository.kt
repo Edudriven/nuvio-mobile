@@ -2,6 +2,9 @@ package com.nuvio.app.features.plugins
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.core.sync.RealtimeSyncCoordinator
+import com.nuvio.app.core.sync.RealtimeSyncScope
+import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfilePreload
@@ -517,6 +520,8 @@ actual object PluginRepository {
     }
 
     private fun pushToServer() {
+        if (isUsingPrimaryPluginsFromSecondaryProfile()) return
+        val profileId = currentProfileId
         scope.launch {
             runCatching {
                 val repos = _uiState.value.repositories.mapIndexed { index, repo ->
@@ -529,10 +534,12 @@ actual object PluginRepository {
                 }
 
                 val params = buildJsonObject {
-                    put("p_profile_id", currentProfileId)
+                    put("p_profile_id", profileId)
                     put("p_plugins", json.encodeToJsonElement(repos))
+                    putSyncOriginClientId()
                 }
                 SupabaseProvider.client.postgrest.rpc("sync_push_plugins", params)
+                RealtimeSyncCoordinator.notifyPushed(RealtimeSyncScope.PLUGINS, profileId)
             }.onFailure { error ->
                 log.e(error) { "pushToServer failed" }
             }
@@ -680,5 +687,10 @@ actual object PluginRepository {
         effectiveProfileId(ProfileRepository.state.value.activeProfile, profileId)
 
     private fun effectiveProfileId(profile: NuvioProfile?, profileId: Int): Int =
-        if (profile != null && !profile.id.isBlank() && profile.usesPrimaryPlugins) 1 else profileId
+        if (profile != null && profile.profileIndex != 1 && profile.usesPrimaryPlugins) 1 else profileId
+
+    private fun isUsingPrimaryPluginsFromSecondaryProfile(): Boolean {
+        val active = ProfileRepository.state.value.activeProfile
+        return active != null && active.profileIndex != 1 && active.usesPrimaryPlugins
+    }
 }
