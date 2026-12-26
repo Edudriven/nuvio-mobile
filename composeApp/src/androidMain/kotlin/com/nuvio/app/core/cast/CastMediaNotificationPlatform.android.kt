@@ -44,6 +44,7 @@ private const val ACTION_CAST_PAUSE = "com.nuvio.app.cast.ACTION_PAUSE"
 private const val ACTION_CAST_REWIND = "com.nuvio.app.cast.ACTION_REWIND"
 private const val ACTION_CAST_FORWARD = "com.nuvio.app.cast.ACTION_FORWARD"
 private const val ACTION_CAST_DISMISSED = "com.nuvio.app.cast.ACTION_DISMISSED"
+private const val ACTION_OPEN_CAST_REMOTE = "com.nuvio.app.cast.ACTION_OPEN_REMOTE"
 
 private data class CastNotificationSnapshotKey(
     val deviceName: String,
@@ -94,8 +95,15 @@ internal actual object CastMediaNotificationPlatform {
     }
 
     fun handleIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra(EXTRA_OPEN_CAST_REMOTE, false) == true) {
+        if (intent == null) return
+        val shouldOpen = intent.action == ACTION_OPEN_CAST_REMOTE ||
+            intent.getBooleanExtra(EXTRA_OPEN_CAST_REMOTE, false)
+        if (shouldOpen) {
             intent.removeExtra(EXTRA_OPEN_CAST_REMOTE)
+            if (intent.action == ACTION_OPEN_CAST_REMOTE) {
+                intent.action = null
+            }
+            Log.d(CAST_MEDIA_LOG_TAG, "Opening expanded CastRemoteSheet from notification tap")
             CastRepository.requestOpenRemote()
         }
     }
@@ -108,10 +116,9 @@ internal actual object CastMediaNotificationPlatform {
             mainHandler.post {
                 val context = appContext ?: return@post
                 val status = lastStatus ?: return@post
-                val session = mediaSession ?: return@post
                 if (status.isActive) {
                     lastNotificationKey = null
-                    publishNotificationIfChanged(context, session.sessionToken, lastDeviceName, status, cachedArtwork)
+                    publishNotificationIfChanged(context, lastDeviceName, status, cachedArtwork)
                 }
             }
         }
@@ -143,9 +150,8 @@ internal actual object CastMediaNotificationPlatform {
             createChannel(context)
             maybeRequestNotificationPermission(context)
 
-            val session = ensureSession(context)
-            session.isActive = true
-
+            // Do not activate a competing MediaSession when posting a standalone TV-cast
+            // notification, so phone audio (YouTube/Spotify) and TV controls coexist cleanly.
             val posterUrl = status.poster?.trim()?.takeIf { it.isNotEmpty() }
             if (posterUrl != lastArtworkUrl) {
                 lastArtworkUrl = posterUrl
@@ -156,9 +162,7 @@ internal actual object CastMediaNotificationPlatform {
             lastDeviceName = deviceName
             lastStatus = status
 
-            publishSessionMetadataIfChanged(session, deviceName, status, cachedArtwork)
-            publishPlaybackState(session, status)
-            publishNotificationIfChanged(context, session.sessionToken, deviceName, status, cachedArtwork)
+            publishNotificationIfChanged(context, deviceName, status, cachedArtwork)
         }
     }
 
@@ -325,7 +329,6 @@ internal actual object CastMediaNotificationPlatform {
 
     private fun publishNotificationIfChanged(
         context: Context,
-        token: MediaSession.Token,
         deviceName: String,
         status: CastPlaybackStatus,
         artwork: Bitmap?,
@@ -381,9 +384,14 @@ internal actual object CastMediaNotificationPlatform {
             .setSmallIcon(R.drawable.ic_notification_small)
             .setContentTitle(title)
             .setContentText(subtitle)
+            .setSubText("TV Cast")
             .setLargeIcon(artwork?.takeIf { !it.isRecycled }?.let { it.safeCopy() ?: it })
             .setContentIntent(buildContentIntent(context))
             .setDeleteIntent(buildActionIntent(context, ACTION_CAST_DISMISSED, 105))
+            // Standalone transport notification (intentionally NOT MediaStyle):
+            // 1. Always visible on the lock screen across OEM skins.
+            // 2. Never evicted or shadowed when YouTube/Spotify plays on the phone.
+            // 3. Card tap always delivers contentIntent to open CastRemoteSheet directly.
             .setCategory(Notification.CATEGORY_TRANSPORT)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
@@ -403,11 +411,6 @@ internal actual object CastMediaNotificationPlatform {
                     "Forward 10s",
                     buildActionIntent(context, ACTION_CAST_FORWARD, 103),
                 ).build(),
-            )
-            .setStyle(
-                Notification.MediaStyle()
-                    .setMediaSession(token)
-                    .setShowActionsInCompactView(0, 1, 2),
             )
             .build()
 
@@ -434,10 +437,8 @@ internal actual object CastMediaNotificationPlatform {
                 if (artworkGeneration.get() != generation || lastArtworkUrl != urlString) return@post
                 cachedArtwork = bitmap
                 val status = lastStatus ?: return@post
-                val session = mediaSession ?: return@post
                 if (!status.isActive) return@post
-                publishSessionMetadataIfChanged(session, lastDeviceName, status, bitmap, force = true)
-                publishNotificationIfChanged(context, session.sessionToken, lastDeviceName, status, bitmap)
+                publishNotificationIfChanged(context, lastDeviceName, status, bitmap)
             }
         }
     }
@@ -504,12 +505,18 @@ internal actual object CastMediaNotificationPlatform {
 
     private fun buildContentIntent(context: Context): PendingIntent? {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            ?.putExtra(EXTRA_OPEN_CAST_REMOTE, true)
+            ?.apply {
+                // Use a dedicated action (without CATEGORY_LAUNCHER) so Android always delivers
+                // onNewIntent to the running task instead of silently resuming the launcher intent.
+                action = ACTION_OPEN_CAST_REMOTE
+                removeCategory(Intent.CATEGORY_LAUNCHER)
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                putExtra(EXTRA_OPEN_CAST_REMOTE, true)
+            }
             ?: return null
         return PendingIntent.getActivity(
             context,
-            200,
+            201,
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
