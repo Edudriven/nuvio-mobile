@@ -31,9 +31,11 @@ import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
-private const val CAST_MEDIA_CHANNEL_ID = "nuvio_tv_cast_controls"
+private const val LEGACY_CAST_MEDIA_CHANNEL_ID = "nuvio_tv_cast_controls"
+private const val CAST_MEDIA_CHANNEL_ID = "nuvio_tv_cast_controls_v2"
 private const val CAST_SESSION_TAG = "NuvioTvCastSession"
 private const val CAST_POST_NOTIFICATIONS_REQUEST_CODE = 4209
+private const val EXTRA_OPEN_CAST_REMOTE = "com.nuvio.app.cast.OPEN_REMOTE"
 private const val SEEK_INTERVAL_MS = 10_000L
 private const val MAX_ARTWORK_BYTES = 8 * 1024 * 1024
 
@@ -88,6 +90,13 @@ internal actual object CastMediaNotificationPlatform {
     fun unbindActivity(activity: Activity) {
         if (activityRef?.get() === activity) {
             activityRef = null
+        }
+    }
+
+    fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_CAST_REMOTE, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_CAST_REMOTE)
+            CastRepository.requestOpenRemote()
         }
     }
 
@@ -378,7 +387,7 @@ internal actual object CastMediaNotificationPlatform {
             .setCategory(Notification.CATEGORY_TRANSPORT)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
-            .setOngoing(false)
+            .setOngoing(status.isPlaying)
             .setShowWhen(false)
             .addAction(
                 Notification.Action.Builder(
@@ -465,10 +474,13 @@ internal actual object CastMediaNotificationPlatform {
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        // Drop the legacy IMPORTANCE_LOW channel so phones pick up the new lock-screen-visible
+        // silent IMPORTANCE_DEFAULT channel without requiring an app reinstall.
+        runCatching { manager.deleteNotificationChannel(LEGACY_CAST_MEDIA_CHANNEL_ID) }
         val channel = NotificationChannel(
             CAST_MEDIA_CHANNEL_ID,
             "TV Cast Controls",
-            NotificationManager.IMPORTANCE_LOW,
+            NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
             description = "Playback controls for Nuvio TV casting"
             setSound(null, null)
@@ -493,6 +505,7 @@ internal actual object CastMediaNotificationPlatform {
     private fun buildContentIntent(context: Context): PendingIntent? {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            ?.putExtra(EXTRA_OPEN_CAST_REMOTE, true)
             ?: return null
         return PendingIntent.getActivity(
             context,

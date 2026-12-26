@@ -175,6 +175,7 @@ open class MainActivity : AppCompatActivity() {
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
         com.nuvio.app.core.cast.CastMediaNotificationPlatform.bindActivity(this)
+        com.nuvio.app.core.cast.CastMediaNotificationPlatform.handleIntent(intent)
         handleIncomingAppIntent(intent)
 
         lifecycleScope.launch(Dispatchers.Default) {
@@ -214,6 +215,7 @@ open class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        com.nuvio.app.core.cast.CastMediaNotificationPlatform.handleIntent(intent)
         handleIncomingAppIntent(intent)
     }
 

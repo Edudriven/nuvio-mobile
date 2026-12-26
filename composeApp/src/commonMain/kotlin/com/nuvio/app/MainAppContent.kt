@@ -47,6 +47,7 @@ import androidx.compose.ui.zIndex
 import com.nuvio.app.features.cast.CastMiniRemoteBar
 import com.nuvio.app.features.cast.CastRemoteSheet
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.cast.CastRepository
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -2223,6 +2224,17 @@ internal fun MainAppContent(
             )
 
             var showCastRemoteSheet by remember { mutableStateOf(false) }
+            val openRemoteNonce by CastRepository.openRemoteRequestNonce.collectAsStateWithLifecycle()
+            var lastHandledOpenRemoteNonce by remember { mutableStateOf(0) }
+            LaunchedEffect(openRemoteNonce) {
+                if (openRemoteNonce > lastHandledOpenRemoteNonce) {
+                    lastHandledOpenRemoteNonce = openRemoteNonce
+                    if (CastRepository.connectedDevice.value == null) {
+                        CastRepository.refreshDeviceStatuses()
+                    }
+                    showCastRemoteSheet = true
+                }
+            }
 
             CastMiniRemoteBar(
                 onOpenRemote = { showCastRemoteSheet = true },

@@ -72,6 +72,13 @@ object CastRepository {
     private val _deviceStatuses = MutableStateFlow<Map<String, CastPlaybackStatus>>(emptyMap())
     val deviceStatuses: StateFlow<Map<String, CastPlaybackStatus>> = _deviceStatuses.asStateFlow()
 
+    private val _openRemoteRequestNonce = MutableStateFlow(0)
+    val openRemoteRequestNonce: StateFlow<Int> = _openRemoteRequestNonce.asStateFlow()
+
+    fun requestOpenRemote() {
+        _openRemoteRequestNonce.value += 1
+    }
+
     fun ensureStarted() {
         if (started) return
         started = true
