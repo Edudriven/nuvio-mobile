@@ -174,6 +174,7 @@ open class MainActivity : AppCompatActivity() {
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
+        com.nuvio.app.core.cast.CastMediaNotificationPlatform.bindActivity(this)
         handleIncomingAppIntent(intent)
 
         lifecycleScope.launch(Dispatchers.Default) {
@@ -231,6 +232,7 @@ open class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         EpisodeReleaseNotificationPlatform.unbindActivity(this)
+        com.nuvio.app.core.cast.CastMediaNotificationPlatform.unbindActivity(this)
         val receiver = pipRemoteActionReceiver
         if (receiver != null) {
             runCatching { unregisterReceiver(receiver) }
@@ -245,6 +247,9 @@ open class MainActivity : AppCompatActivity() {
         grantResults: IntArray,
     ) {
         if (EpisodeReleaseNotificationPlatform.handlePermissionRequestResult(requestCode, grantResults)) {
+            return
+        }
+        if (com.nuvio.app.core.cast.CastMediaNotificationPlatform.handlePermissionRequestResult(requestCode, grantResults)) {
             return
         }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)

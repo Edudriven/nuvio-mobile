@@ -1,6 +1,7 @@
 package com.nuvio.app.core.cast
 
 import android.Manifest
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -18,16 +19,21 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.nuvio.app.R
+import com.nuvio.app.core.build.AppFeaturePolicy
+import java.io.ByteArrayOutputStream
+import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val CAST_MEDIA_CHANNEL_ID = "nuvio_tv_cast_controls"
-private const val CAST_MEDIA_NOTIFICATION_ID = 4208
 private const val CAST_SESSION_TAG = "NuvioTvCastSession"
+private const val CAST_POST_NOTIFICATIONS_REQUEST_CODE = 4209
 private const val SEEK_INTERVAL_MS = 10_000L
 private const val MAX_ARTWORK_BYTES = 8 * 1024 * 1024
 
@@ -37,8 +43,19 @@ private const val ACTION_CAST_REWIND = "com.nuvio.app.cast.ACTION_REWIND"
 private const val ACTION_CAST_FORWARD = "com.nuvio.app.cast.ACTION_FORWARD"
 private const val ACTION_CAST_DISMISSED = "com.nuvio.app.cast.ACTION_DISMISSED"
 
+private data class CastNotificationSnapshotKey(
+    val deviceName: String,
+    val title: String,
+    val subtitle: String?,
+    val isPlaying: Boolean,
+    val artworkUrl: String?,
+    val hasArtwork: Boolean,
+)
+
 internal actual object CastMediaNotificationPlatform {
     private var appContext: Context? = null
+    private var activityRef: WeakReference<Activity>? = null
+    private var permissionRequested = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val artworkExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "NuvioCastArtwork").apply { isDaemon = true }
@@ -56,10 +73,40 @@ internal actual object CastMediaNotificationPlatform {
     private var cachedArtwork: Bitmap? = null
     private var lastDeviceName: String = ""
     private var lastStatus: CastPlaybackStatus? = null
+    private var lastNotificationKey: CastNotificationSnapshotKey? = null
+    private var lastMetadataKey: Triple<String, String, Long>? = null
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
         createChannel(context.applicationContext)
+    }
+
+    fun bindActivity(activity: Activity) {
+        activityRef = WeakReference(activity)
+    }
+
+    fun unbindActivity(activity: Activity) {
+        if (activityRef?.get() === activity) {
+            activityRef = null
+        }
+    }
+
+    fun handlePermissionRequestResult(requestCode: Int, grantResults: IntArray): Boolean {
+        if (requestCode != CAST_POST_NOTIFICATIONS_REQUEST_CODE) return false
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        Log.d(CAST_MEDIA_LOG_TAG, "POST_NOTIFICATIONS result granted=$granted")
+        if (granted) {
+            mainHandler.post {
+                val context = appContext ?: return@post
+                val status = lastStatus ?: return@post
+                val session = mediaSession ?: return@post
+                if (status.isActive) {
+                    lastNotificationKey = null
+                    publishNotificationIfChanged(context, session.sessionToken, lastDeviceName, status, cachedArtwork)
+                }
+            }
+        }
+        return true
     }
 
     actual fun update(
@@ -85,6 +132,8 @@ internal actual object CastMediaNotificationPlatform {
             }
 
             createChannel(context)
+            maybeRequestNotificationPermission(context)
+
             val session = ensureSession(context)
             session.isActive = true
 
@@ -98,9 +147,9 @@ internal actual object CastMediaNotificationPlatform {
             lastDeviceName = deviceName
             lastStatus = status
 
-            publishSessionMetadata(session, deviceName, status, cachedArtwork)
+            publishSessionMetadataIfChanged(session, deviceName, status, cachedArtwork)
             publishPlaybackState(session, status)
-            publishNotification(context, session.sessionToken, deviceName, status, cachedArtwork)
+            publishNotificationIfChanged(context, session.sessionToken, deviceName, status, cachedArtwork)
         }
     }
 
@@ -122,6 +171,24 @@ internal actual object CastMediaNotificationPlatform {
                 clear()
             }
         }
+    }
+
+    private fun maybeRequestNotificationPermission(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        if (permissionRequested) return
+        val activity = activityRef?.get() ?: return
+        permissionRequested = true
+        Log.d(CAST_MEDIA_LOG_TAG, "Requesting POST_NOTIFICATIONS for TV cast controls")
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            CAST_POST_NOTIFICATIONS_REQUEST_CODE,
+        )
     }
 
     private fun ensureSession(context: Context): MediaSession {
@@ -166,33 +233,64 @@ internal actual object CastMediaNotificationPlatform {
     private fun clearInternal(context: Context) {
         artworkGeneration.incrementAndGet()
         lastStatus = null
-        mediaSession?.isActive = false
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager?.cancel(CAST_MEDIA_NOTIFICATION_ID)
+        lastNotificationKey = null
+        lastMetadataKey = null
+        mediaSession?.let { session ->
+            session.setMetadata(null)
+            session.setPlaybackState(
+                PlaybackState.Builder()
+                    .setState(PlaybackState.STATE_NONE, 0L, 0f)
+                    .build(),
+            )
+            session.isActive = false
+        }
+        if (AppFeaturePolicy.mediaPlaybackForegroundServiceEnabled) {
+            CastMediaNotificationService.hide(context)
+        } else {
+            context.getSystemService(NotificationManager::class.java)
+                ?.cancel(CAST_MEDIA_NOTIFICATION_ID)
+        }
     }
 
-    private fun publishSessionMetadata(
+    private fun publishSessionMetadataIfChanged(
         session: MediaSession,
         deviceName: String,
         status: CastPlaybackStatus,
         artwork: Bitmap?,
+        force: Boolean = false,
     ) {
         val title = status.title.ifBlank { "Playing on $deviceName" }
         val artist = buildString {
             append(deviceName)
             status.subtitle?.takeIf { it.isNotBlank() }?.let { append(" • $it") }
         }
-        val builder = MediaMetadata.Builder()
+        val key = Triple(title, artist, status.durationMs)
+        if (!force && lastMetadataKey == key) return
+        lastMetadataKey = key
+
+        val base = MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-        if (status.durationMs > 0L) {
-            builder.putLong(MediaMetadata.METADATA_KEY_DURATION, status.durationMs)
+            .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, artist)
+            .apply {
+                if (status.durationMs > 0L) {
+                    putLong(MediaMetadata.METADATA_KEY_DURATION, status.durationMs)
+                }
+            }
+            .build()
+
+        val withArtwork = artwork?.takeIf { !it.isRecycled }?.let { art ->
+            MediaMetadata.Builder(base)
+                .putBitmap(MediaMetadata.METADATA_KEY_ART, art.safeCopy() ?: art)
+                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art.safeCopy() ?: art)
+                .putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art.safeCopy() ?: art)
+                .build()
         }
-        if (artwork != null) {
-            builder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork)
-            builder.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, artwork)
+
+        if (withArtwork == null || runCatching { session.setMetadata(withArtwork) }.isFailure) {
+            runCatching { session.setMetadata(base) }
         }
-        session.setMetadata(builder.build())
     }
 
     private fun publishPlaybackState(session: MediaSession, status: CastPlaybackStatus) {
@@ -206,7 +304,8 @@ internal actual object CastMediaNotificationPlatform {
             PlaybackState.ACTION_PLAY_PAUSE or
             PlaybackState.ACTION_SEEK_TO or
             PlaybackState.ACTION_REWIND or
-            PlaybackState.ACTION_FAST_FORWARD
+            PlaybackState.ACTION_FAST_FORWARD or
+            PlaybackState.ACTION_STOP
         val speed = if (status.isPlaying) 1f else 0f
         val state = PlaybackState.Builder()
             .setActions(actions)
@@ -215,17 +314,36 @@ internal actual object CastMediaNotificationPlatform {
         session.setPlaybackState(state)
     }
 
-    private fun publishNotification(
+    private fun publishNotificationIfChanged(
         context: Context,
         token: MediaSession.Token,
         deviceName: String,
         status: CastPlaybackStatus,
         artwork: Bitmap?,
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        val title = status.title.ifBlank { "Playing on $deviceName" }
+        val subtitle = buildString {
+            append(deviceName)
+            status.subtitle?.takeIf { it.isNotBlank() }?.let { append(" • $it") }
+        }
+        val key = CastNotificationSnapshotKey(
+            deviceName = deviceName,
+            title = title,
+            subtitle = subtitle,
+            isPlaying = status.isPlaying,
+            artworkUrl = status.poster?.trim()?.takeIf { it.isNotEmpty() },
+            hasArtwork = artwork != null && !artwork.isRecycled,
+        )
+        if (lastNotificationKey == key) return
+        lastNotificationKey = key
+
+        val useForegroundService = AppFeaturePolicy.mediaPlaybackForegroundServiceEnabled
+        if (!useForegroundService &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
+            Log.w(CAST_MEDIA_LOG_TAG, "Skipping direct cast notify: POST_NOTIFICATIONS not granted")
             return
         }
 
@@ -236,11 +354,6 @@ internal actual object CastMediaNotificationPlatform {
             Notification.Builder(context)
         }
 
-        val title = status.title.ifBlank { "Playing on $deviceName" }
-        val subtitle = buildString {
-            append(deviceName)
-            status.subtitle?.takeIf { it.isNotBlank() }?.let { append(" • $it") }
-        }
         val playPauseAction = if (status.isPlaying) {
             Notification.Action.Builder(
                 android.R.drawable.ic_media_pause,
@@ -259,7 +372,7 @@ internal actual object CastMediaNotificationPlatform {
             .setSmallIcon(R.drawable.ic_notification_small)
             .setContentTitle(title)
             .setContentText(subtitle)
-            .setLargeIcon(artwork)
+            .setLargeIcon(artwork?.takeIf { !it.isRecycled }?.let { it.safeCopy() ?: it })
             .setContentIntent(buildContentIntent(context))
             .setDeleteIntent(buildActionIntent(context, ACTION_CAST_DISMISSED, 105))
             .setCategory(Notification.CATEGORY_TRANSPORT)
@@ -289,9 +402,15 @@ internal actual object CastMediaNotificationPlatform {
             )
             .build()
 
-        runCatching {
-            val manager = context.getSystemService(NotificationManager::class.java)
-            manager?.notify(CAST_MEDIA_NOTIFICATION_ID, notification)
+        if (useForegroundService) {
+            CastMediaNotificationService.publish(context, notification)
+        } else {
+            runCatching {
+                val manager = context.getSystemService(NotificationManager::class.java)
+                manager?.notify(CAST_MEDIA_NOTIFICATION_ID, notification)
+            }.onFailure { error ->
+                Log.w(CAST_MEDIA_LOG_TAG, "Unable to notify cast controls", error)
+            }
         }
     }
 
@@ -299,15 +418,17 @@ internal actual object CastMediaNotificationPlatform {
         val generation = artworkGeneration.incrementAndGet()
         if (urlString == null) return
         artworkExecutor.execute {
-            val bitmap = runCatching { downloadBitmap(urlString) }.getOrNull() ?: return@execute
+            val bitmap = runCatching { downloadBitmap(urlString) }
+                .onFailure { error -> Log.w(CAST_MEDIA_LOG_TAG, "Failed to load cast artwork", error) }
+                .getOrNull() ?: return@execute
             mainHandler.post {
                 if (artworkGeneration.get() != generation || lastArtworkUrl != urlString) return@post
                 cachedArtwork = bitmap
                 val status = lastStatus ?: return@post
                 val session = mediaSession ?: return@post
                 if (!status.isActive) return@post
-                publishSessionMetadata(session, lastDeviceName, status, bitmap)
-                publishNotification(context, session.sessionToken, lastDeviceName, status, bitmap)
+                publishSessionMetadataIfChanged(session, lastDeviceName, status, bitmap, force = true)
+                publishNotificationIfChanged(context, session.sessionToken, lastDeviceName, status, bitmap)
             }
         }
     }
@@ -316,12 +437,15 @@ internal actual object CastMediaNotificationPlatform {
         val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8_000
             readTimeout = 8_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            setRequestProperty("Accept", "image/*")
         }
         return try {
             if (conn.responseCode !in 200..299) return null
             val bytes = conn.inputStream.use { input ->
                 val out = ByteArray(16 * 1024)
-                val buffer = java.io.ByteArrayOutputStream()
+                val buffer = ByteArrayOutputStream()
                 var total = 0
                 while (true) {
                     val read = input.read(out)
@@ -341,18 +465,22 @@ internal actual object CastMediaNotificationPlatform {
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CAST_MEDIA_CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CAST_MEDIA_CHANNEL_ID,
             "TV Cast Controls",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
             description = "Playback controls for Nuvio TV casting"
+            setSound(null, null)
+            enableVibration(false)
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
     }
+
+    private fun Bitmap.safeCopy(): Bitmap? =
+        runCatching { copy(config ?: Bitmap.Config.ARGB_8888, false) }.getOrNull()
 
     private fun buildActionIntent(context: Context, action: String, requestCode: Int): PendingIntent =
         PendingIntent.getBroadcast(
